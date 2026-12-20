@@ -9,6 +9,8 @@ Roguelite a mappe ispirato alla struttura di [Pokelike](https://pokelike.xyz/), 
 
 ## Come si gioca
 
+**Gioca online:** https://ciampaxxo.github.io/Battle-Roguelite/
+
 È una pagina statica: va aperta da un indirizzo web, non come file locale. Per provarla sul computer:
 
 ```
