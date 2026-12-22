@@ -90,9 +90,11 @@ export function creaCampo({ cornice, sfondo, nome, tipi, alTesto, veloce }) {
   velocita(veloce);
   return {
     velocita,
-    mostra: righe => new Promise(ok => {
+    /** subito: niente animazioni, si arriva dritti all'ultima riga (serve a chi rientra in una lotta già iniziata). */
+    mostra: (righe, subito) => new Promise(ok => {
       if (!righe.length) return ok();
       fatto = ok;
+      if (subito) { scena.animationOff(); vista.seeking = Infinity; }
       vista.stepQueue.push(...righe.slice(0, -1)); vista.add(righe[righe.length - 1]);
     }),
     chiudi() { window.removeEventListener('resize', adatta); scena.stopAnimation(); vista.destroy(); },

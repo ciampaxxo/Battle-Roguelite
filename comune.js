@@ -28,6 +28,7 @@ export const CLASSI = ['youngster', 'lass', 'bugcatcher', 'hiker', 'camper', 'pi
 export const RITRATTI = ['nurse', 'veteran', 'youngster', 'acetrainer', 'pokemonbreederf'];
 export const ICONE_PNG = ['potion', 'focus-band', 'revive', 'rare-candy', 'poke-ball', 'master-ball', 'tm-normal', 'leaf-stone'];
 export const SFONDI = ['forest', 'beach', 'earthycave', 'darkmeadow', 'meadow', 'orasdesert', 'city', 'icecave', 'elite4drake', 'skypillar', 'leaderwallace', 'aquacordetown', 'dampcave', 'darkcity', 'darkbeach', 'desert', 'orassea', 'library'];
+export const SHINY = 4096;      // un Pokémon ogni 4096 è shiny, come nei giochi dalla sesta generazione in poi
 export const rnd = n => Math.floor(Math.random() * n);
 export const pesca = a => a[rnd(a.length)];
 export const mischia = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -356,7 +357,7 @@ export function apriLotta(info) {
     };
     menu();
   });
-  return { scrivi, mostra: righe => campo.mostra(righe), chiudi: () => campo.chiudi(), chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
+  return { scrivi, mostra: (righe, subito) => campo.mostra(righe, subito), chiudi: () => campo.chiudi(), chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
 }
 // righe nuove del registro viste da un lato: PS esatti per i propri Pokémon, percentuali per gli altri
 export function righeDa(log, da, chi = 'p1') {
@@ -369,13 +370,17 @@ export function righeDa(log, da, chi = 'p1') {
   return chi === 'p1' ? righe : righe.map(scambiaLati);
 }
 export const scambiaLati = r => r.replace(/(^|[|\s])p([12])(?=[ab]?:|\||$)/g, (_, a, n) => a + 'p' + (3 - n));
-/** Porta avanti una lotta fino alla fine. avversario(): scelta di p2 (IA o giocatore in rete). dopo(da): avvisa che ci sono righe nuove. */
-export async function conduci(battle, campo, avversario, { nemico = () => battle.p2.active[0], dopo, annullata = () => false } = {}) {
-  let letto = 0;
+/** Porta avanti una lotta fino alla fine. avversario(): scelta di p2 (IA o giocatore in rete). dopo(da): avvisa che ci sono righe nuove.
+ *  registro: elenco delle scelte già fatte, [lato, scelta]; se non è vuoto la lotta riprende da lì, e si allunga a ogni scelta nuova (salva() la conserva). */
+export async function conduci(battle, campo, avversario, { nemico = () => battle.p2.active[0], dopo, annullata = () => false, registro = [], salva = () => {} } = {}) {
+  let letto = 0, subito = registro.length > 0;
+  const gioca = (chi, v) => { if (v === 'resa') battle.lose(chi); else if (!battle.choose(chi, v)) return false; return true; };
+  for (const [chi, v] of registro) gioca(chi, v);
+  const scegli = (chi, v) => { const ok = !!v && gioca(chi, v); if (ok) { registro.push([chi, v]); salva(); } return ok; };
   while (true) {
     const da = letto; letto = battle.log.length;
     dopo?.(da);
-    await campo.mostra(righeDa(battle.log, da));
+    await campo.mostra(righeDa(battle.log, da), subito); subito = false;
     if (battle.ended) return;
     // se il registro cresce il turno si è svolto: prima di chiedere altro va mostrato
     const serve = s => !battle.ended && battle.log.length === letto && s.activeRequest && !s.activeRequest.wait && !s.isChoiceDone();
@@ -383,8 +388,7 @@ export async function conduci(battle, campo, avversario, { nemico = () => battle
       while (serve(battle.p1)) {
         const v = await campo.chiedi(battle.p1.activeRequest, nemico(), miei(battle.p1));
         if (battle.ended) return;
-        if (v === 'resa') return void battle.lose('p1');
-        if (!battle.choose('p1', v)) toast('Scelta non valida');
+        if (!scegli('p1', v)) toast('Scelta non valida');
         else if (serve(battle.p2)) campo.attesa(dopo ? 'In attesa dell\'avversario…' : '');
       }
     };
@@ -392,8 +396,7 @@ export async function conduci(battle, campo, avversario, { nemico = () => battle
       for (let i = 0; serve(battle.p2) && i < 20; i++) {
         const v = await avversario(i);
         if (battle.ended) return;
-        if (v === 'resa') return void battle.lose('p2');
-        if (!v || !battle.choose('p2', v)) { if (i > 2 && !dopo) battle.choose('p2', 'default'); }
+        if (!scegli('p2', v) && i > 2 && !dopo) scegli('p2', 'default');
       }
     };
     if (!dopo) { await altro(); await io(); continue; }
