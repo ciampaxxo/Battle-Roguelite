@@ -24,7 +24,11 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `index.html`, `gioco.js`, `stile.css`: il gioco.
 - `engine/showdown.js`: il simulatore di Pokémon Showdown compilato per il browser (licenza MIT, vedi `engine/LICENSE`). Contiene anche il generatore di set delle Random Battle e i testi italiani di mosse, strumenti e abilità.
 - `engine/mosse.json`: mosse imparabili in Gen 9 per ogni specie, usate dall'Insegnante di mosse.
-- `sprite.json`, `img/medaglie/`, icone: grafica presa dall'app [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
+- `campo.js`: collega la lotta alla scena animata e traduce i testi.
+- `engine/scena.js`: animazioni di lotta di Pokémon Showdown (mosse, ingressi, KO, meteo, barriere). Si rigenera con `tools/build-scena.mjs`.
+- `engine/sprite.js` e `img/`: misure degli sprite e tutta la grafica di Pokémon Showdown. Si rigenerano con `tools/scarica-grafica.mjs`.
+- `img/medaglie/` e icone dell'app: da [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
+- `LICENZE.md`: crediti e licenze.
 - `tools/build-engine.mjs`: rigenera `engine/`. Clona `smogon/pokemon-showdown`, esegui `npm ci` nella cartella del clone, poi `node tools/build-engine.mjs /percorso/del/clone`.
 
 Gioco amatoriale non ufficiale, non affiliato a Nintendo, Game Freak o The Pokémon Company.

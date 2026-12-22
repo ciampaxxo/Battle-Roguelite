@@ -1,12 +1,14 @@
 // Scalata — roguelite di lotte Pokémon. Le lotte usano il motore di Pokémon Showdown (engine/showdown.js).
 // Struttura: 8 mappe a rami (ognuna chiusa da un Custode che dà una medaglia) e la Vetta finale.
 import { Battle, Dex, Teams, toID } from './engine/showdown.js';
+import { MISURE, ICONE } from './engine/sprite.js';
+import { creaCampo } from './campo.js';
 
 const FORMATO = 'gen9roguelitesingles';
 const N_MAPPE = 9;                          // 8 Custodi + la Vetta
 const STRATI = [3, 4, 3, 4, 3, 2];          // larghezza degli strati di una mappa, poi il Custode
 const STRATI_VETTA = [3, 4, 3];             // poi i 4 del Consiglio e il Campione, uno dopo l'altro
-const CHIAVE_RUN = 'scalata2-run', CHIAVE_META = 'scalata-meta';
+const CHIAVE_RAPIDA = 'scalata-rapida', CHIAVE_RUN = 'scalata2-run', CHIAVE_META = 'scalata-meta';
 const gen = Teams.getGenerator('gen9randombattle');
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -22,7 +24,11 @@ const STRUMENTI_TIPO = { Normal: 'Silk Scarf', Fire: 'Charcoal', Water: 'Mystic 
 // mosse di stato che vale la pena insegnare
 const STATO_UTILI = ['swordsdance', 'nastyplot', 'calmmind', 'dragondance', 'bulkup', 'quiverdance', 'shellsmash', 'irondefense', 'agility', 'coil', 'curse', 'recover', 'roost', 'slackoff', 'softboiled', 'moonlight', 'synthesis', 'morningsun', 'shoreup', 'wish', 'willowisp', 'thunderwave', 'toxic', 'spore', 'sleeppowder', 'hypnosis', 'yawn', 'leechseed', 'protect', 'substitute', 'reflect', 'lightscreen', 'stealthrock', 'spikes', 'toxicspikes', 'taunt', 'encore', 'trickroom', 'tailwind', 'bellydrum', 'growth', 'workup', 'honeclaws', 'rockpolish', 'tidyup', 'victorydance', 'filletaway'];
 const NOMI_ALLEN = ['Fabio', 'Giulia', 'Marta', 'Luca', 'Sara', 'Davide', 'Irene', 'Paolo', 'Elena', 'Nico', 'Chiara', 'Tommaso', 'Alice', 'Marco', 'Bianca', 'Rocco', 'Vera', 'Dario'];
-const CLASSI = ['YOUNGSTER', 'LASS', 'BUGCATCHER', 'HIKER', 'CAMPER', 'PICNICKER', 'BEAUTY', 'BLACKBELT', 'BIRDKEEPER', 'SAILOR', 'SWIMMER_F', 'SWIMMER_M', 'PSYCHIC_F', 'PSYCHIC_M', 'GENTLEMAN', 'SCIENTIST', 'ENGINEER', 'ROCKER', 'FISHERMAN', 'TAMER', 'POKEMANIAC', 'RUINMANIAC'];
+const CLASSI = ['youngster', 'lass', 'bugcatcher', 'hiker', 'camper', 'picnicker', 'beauty', 'blackbelt', 'birdkeeper', 'sailor', 'swimmerf', 'swimmer', 'psychicf', 'psychic', 'gentleman', 'scientist', 'worker', 'guitarist', 'fisherman', 'roughneck', 'pokemaniac', 'ruinmaniac', 'gardener', 'ninjaboy', 'parasollady', 'battlegirl'];
+// grafica di Pokémon Showdown (scaricata in img/ da tools/scarica-grafica.mjs)
+const RITRATTI = ['nurse', 'youngster', 'acetrainer', 'pokemonbreederf'];
+const ICONE_PNG = ['potion', 'revive', 'rare-candy', 'poke-ball', 'master-ball', 'tm-normal', 'leaf-stone'];
+const SFONDI = ['forest', 'beach', 'earthycave', 'darkmeadow', 'meadow', 'orasdesert', 'city', 'icecave', 'skypillar'];
 const SBLOCCHI = [
   { id: 'starter', nome: 'Una scelta in più del primo Pokémon', costo: 15, max: 2 },
   { id: 'pozioni', nome: '+1 Pozione a inizio scalata', costo: 10, max: 3 },
@@ -36,7 +42,6 @@ const pesca = a => a[rnd(a.length)];
 const mischia = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VELOCE = location.search.includes('veloce');   // ?veloce: niente pause (per i test)
-const pausa = ms => VELOCE ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
 const tipoHTML = t => `<span class="tipo" style="background:${(TIPI[t] || ['', '#777'])[1]}">${(TIPI[t] || [t])[0]}</span>`;
 // nomi italiani di mosse, strumenti e abilità (testi di Showdown); descrizioni in inglese dove manca la traduzione
@@ -48,24 +53,24 @@ const dMossa = x => TXT_IT.Moves[toID(x)]?.shortDesc || TXT_EN.Moves[toID(x)]?.s
 const dStrum = x => TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
 const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
 
-// ---------- sprite (quelli dell'app, in sprite.json) ----------
-let SPR = { s: {}, b: {}, t: {} };
-function chiaviSprite(specie) {
-  const sp = Dex.species.get(specie), k = [sp.id.toUpperCase()];
-  if (sp.forme) { const base = Dex.species.get(sp.baseSpecies).id.toUpperCase(); k.push(base + '_1', base); }
-  return k;
+// ---------- grafica ----------
+const spriteid = s => { const b = toID(s.baseSpecies); return (b === s.id ? b : b + '-' + toID(s.forme)).replace('greninja-bond', 'greninja'); };
+function sprite(specie) {
+  const s = Dex.species.get(specie), anim = MISURE[s.id]?.front;
+  return `img/sprites/${anim ? 'ani' : 'gen5'}/${spriteid(s)}.${anim ? 'gif' : 'png'}`;
 }
-function sprite(specie, retro) {
-  for (const k of chiaviSprite(specie)) { const v = (retro ? SPR.b : SPR.s)[k] || (retro && SPR.s[k]); if (v) return 'data:image/webp;base64,' + v; }
-  return null;
+const miniatura = (specie, cls = '') => `<span class="ritr ${cls}"><img src="${sprite(specie)}" alt="" loading="lazy"></span>`;
+function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 40x30, 12 per riga
+  const s = Dex.species.get(specie), n = ICONE[s.id] ?? s.num;
+  return `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
 }
-function miniatura(specie, cls = '') {
-  const u = sprite(specie);
-  if (u) return `<img src="${u}" alt="" class="${cls}">`;
-  const sp = Dex.species.get(specie);
-  return `<span class="ph ${cls}" style="background:${(TIPI[sp.types[0]] || ['', '#777'])[1]}">${esc(sp.name[0])}</span>`;
-}
-const allenatore = k => SPR.t[k] ? `<img class="allen" src="data:image/webp;base64,${SPR.t[k]}" alt="">` : '';
+const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
+const iconaStrum = item => item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
+const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;
+const ritratto = n => `<img class="allen" src="img/sprites/trainers/${n}.png" alt="">`;
+const BALL = png('poke-ball');
+const sfondoMappa = (m = run ? run.mappa : 8) => SFONDI[Math.min(m, 8)];
+const testata = (titolo, sotto = '', dentro = '') => `<header class="testata" style="background-image:url(img/sprites/gen6bgs/bg-${sfondoMappa()}.jpg)">${dentro}<div class="tit"><h1>${titolo}</h1>${sotto ? `<p>${sotto}</p>` : ''}</div></header>`;
 
 // ---------- salvataggi ----------
 const meta = Object.assign({ punti: 0, record: 0, scalate: 0, vittorie: 0, sb: {} }, JSON.parse(localStorage.getItem(CHIAVE_META) || '{}'));
@@ -75,13 +80,13 @@ const salvaRun = () => run ? localStorage.setItem(CHIAVE_RUN, JSON.stringify(run
 const sb = id => meta.sb[id] || 0;
 // ---------- Custodi e Vetta ----------
 const CUSTODI = [
-  { nome: 'Ardesia', sprite: 'HIKER' }, { nome: 'Corallo', sprite: 'SWIMMER_F' }, { nome: 'Fulvio', sprite: 'BLACKBELT' }, { nome: 'Selene', sprite: 'PSYCHIC_F' },
-  { nome: 'Rovo', sprite: 'CAMPER' }, { nome: 'Ginestra', sprite: 'BEAUTY' }, { nome: 'Ottone', sprite: 'ENGINEER' }, { nome: 'Brina', sprite: 'COOLTRAINER_F' },
+  { nome: 'Ardesia', sprite: 'hiker' }, { nome: 'Corallo', sprite: 'swimmerf' }, { nome: 'Fulvio', sprite: 'blackbelt' }, { nome: 'Selene', sprite: 'psychicf' },
+  { nome: 'Rovo', sprite: 'camper' }, { nome: 'Ginestra', sprite: 'beauty' }, { nome: 'Ottone', sprite: 'worker' }, { nome: 'Brina', sprite: 'skier' },
 ];
 const CONSIGLIO = [
-  { nome: 'Oberon', titolo: 'Consiglio della Vetta', sprite: 'GENTLEMAN' }, { nome: 'Morgana', titolo: 'Consiglio della Vetta', sprite: 'PSYCHIC_F' },
-  { nome: 'Tancredi', titolo: 'Consiglio della Vetta', sprite: 'COOLTRAINER_M' }, { nome: 'Isotta', titolo: 'Consiglio della Vetta', sprite: 'LADY' },
-  { nome: 'Aurora', titolo: 'Campionessa della Vetta', sprite: 'CHAMPION' },
+  { nome: 'Oberon', titolo: 'Consiglio della Vetta', sprite: 'gentleman' }, { nome: 'Morgana', titolo: 'Consiglio della Vetta', sprite: 'madame' },
+  { nome: 'Tancredi', titolo: 'Consiglio della Vetta', sprite: 'dragontamer' }, { nome: 'Isotta', titolo: 'Consiglio della Vetta', sprite: 'lady' },
+  { nome: 'Aurora', titolo: 'Campionessa della Vetta', sprite: 'acetrainerf' },
 ];
 const NOMI_MAPPE = ['Sentiero del Muschio', 'Costa Ventosa', 'Gole Rosse', 'Bosco Lunare', 'Altopiano', 'Valle delle Rovine', 'Città d\'Acciaio', 'Ghiacciaio', 'La Vetta'];
 const BOSS_LV = 6;   // posizione del Custode nella curva dei livelli
@@ -101,7 +106,7 @@ function creaSet(specie, livello) {
   const set = gen.randomSet(sp.id);
   set.level = Math.max(1, Math.min(100, Math.round(livello)));
   set.name = Dex.species.get(set.species).name;
-  delete set.role; delete set.speciesId;
+  delete set.shiny; delete set.role; delete set.speciesId;
   return set;
 }
 function nuovoMembro(specie, livello, item = '') {
@@ -126,15 +131,15 @@ const livelloCattura = () => Math.max(3, livRif() - 1);   // come in Pokelike: d
 const avanzamento = r => r.mappa >= 8 ? `Vetta (${r.boss || 0}/5)` : `${r.medaglie.length} medaglie`;
 function home() {
   app.innerHTML = `
-    <h1>Scalata</h1>
-    <p class="mu">Roguelite di lotte Pokémon. Attraversa 8 mappe a rami: scegli la strada tra lotte, catture, strumenti e insegnanti di mosse, batti il Custode di ogni mappa per la sua medaglia e affronta la Vetta. Se tutta la squadra va KO la scalata finisce, ma i punti restano.</p>
+    ${testata('Scalata', 'Otto mappe, otto Custodi, una Vetta', `<div class="eroi">${(run ? run.squadra.map(m => m.set.species) : ['venusaur', 'charizard', 'blastoise']).slice(0, 3).map(x => `<img src="${sprite(x)}" alt="">`).join('')}</div>`)}
+    <p>Roguelite di lotte Pokémon. Attraversa 8 mappe a rami: scegli la strada tra lotte, catture, strumenti e insegnanti di mosse, batti il Custode di ogni mappa per la sua medaglia e affronta la Vetta. Se tutta la squadra va KO la scalata finisce, ma i punti restano.</p>
     <div class="riga"><span class="chip">Record: ${meta.recordTesto || '—'}</span><span class="chip">Scalate: ${meta.scalate}</span><span class="chip">Vette conquistate: ${meta.vittorie}</span><span class="chip">Punti: ${meta.punti}</span></div>
     <h2>${run ? 'Scalata in corso' : 'Nuova scalata'}</h2>
     <div class="riga">${run ? `<button class="pri" id="cont">Continua (${esc(NOMI_MAPPE[run.mappa])}, ${avanzamento(run)})</button><button id="abb">Abbandona</button>` : '<button class="pri" id="nuova">Inizia</button>'}</div>
     <h2>Potenziamenti permanenti</h2>
     <div class="griglia">${SBLOCCHI.map(s => `<div class="card"><div>${s.nome}</div><div class="mu">Livello ${sb(s.id)}/${s.max}</div>
       <button data-sb="${s.id}" ${sb(s.id) >= s.max || meta.punti < s.costo ? 'disabled' : ''}>${sb(s.id) >= s.max ? 'Completo' : `Compra (${s.costo} punti)`}</button></div>`).join('')}</div>
-    <p class="mu" style="margin-top:18px">Motore di lotta: <a href="https://github.com/smogon/pokemon-showdown" style="color:var(--ac)">Pokémon Showdown</a> (licenza MIT). Gioco amatoriale non ufficiale. <a href="https://ciampaxxo.github.io/Pokerole-Companion-app/" style="color:var(--ac)">Master Pokérole</a></p>`;
+    <p class="mu" style="margin-top:18px">Motore di lotta: <a href="https://github.com/smogon/pokemon-showdown" style="color:var(--ac)">Pokémon Showdown</a> (licenza MIT). Sprite, icone e animazioni: Pokémon Showdown. Gioco amatoriale non ufficiale. <a href="https://ciampaxxo.github.io/Pokerole-Companion-app/" style="color:var(--ac)">Master Pokérole</a></p>`;
   $('#cont')?.addEventListener('click', riprendi);
   $('#abb')?.addEventListener('click', () => { if (confirm('Abbandonare la scalata? Ricevi comunque i punti guadagnati.')) fine(false); });
   $('#nuova')?.addEventListener('click', sceltaStarter);
@@ -150,7 +155,7 @@ function sceltaStarter() {
   const cand = mischia(POOL.filter(id => { const s = Dex.species.get(id); return !leggendario(s) && bst(s) <= 480 && bst(s) >= 400 && attacca(id); }));
   const opz = [];
   for (const id of cand) { const t = Dex.species.get(id).types[0]; if (!opz.some(o => Dex.species.get(o).types[0] === t)) opz.push(id); if (opz.length >= n) break; }
-  app.innerHTML = `<h1>Scegli il primo compagno</h1><p class="mu">Parte al livello 13, un po' sopra i primi avversari. Il resto della squadra lo catturerai per strada (massimo 6).</p>
+  app.innerHTML = `${testata('Scegli il primo compagno', 'Parte al livello 13')}<p class="mu">È un po' sopra i primi avversari. Il resto della squadra lo catturerai per strada (massimo 6).</p>
     <div class="griglia">${opz.map(id => schedaSpecie(id)).join('')}</div><p><button id="ind">Indietro</button></p>`;
   app.querySelectorAll('[data-sp]').forEach(c => c.addEventListener('click', () => {
     const m = nuovoMembro(c.dataset.sp, 13, sb('strum') ? pesca(STRUMENTI_BASE) : '');
@@ -171,17 +176,17 @@ function schedaSpecie(id, extra = '') {
 
 // ---------- mappa a rami ----------
 const NODI = {
-  selvatico: ['🌿', 'Pokémon selvatico', 'Lotta contro un Pokémon selvatico. Vincendo sali di livello e a volte puoi catturarlo.'],
-  allenatore: ['🧢', 'Allenatore', 'Lotta contro un allenatore: più livelli e un piccolo premio.'],
-  elite: ['⚔️', 'Allenatore esperto', 'Squadra più numerosa e più forte. Premio grande.'],
-  cattura: ['🎯', 'Zona di cattura', 'Scegli un Pokémon tra tre e aggiungilo alla squadra, senza lottare.'],
-  oggetti: ['🎒', 'Strumenti', 'Prendi uno strumento da tenere, scelto tra tre.'],
-  mosse: ['📀', 'Insegnante di mosse', 'Un tuo Pokémon impara una nuova mossa a scelta tra tre.'],
-  scambio: ['🔄', 'Scambio', 'Cedi un Pokémon per uno misterioso, 3 livelli più alto. Vedi solo uno dei suoi tipi.'],
-  evento: ['❓', 'Evento', 'Chissà cosa trovi…'],
-  leggendario: ['✨', 'Pokémon leggendario', 'Un avversario leggendario, molto forte. Se vinci si unisce a te.'],
-  centro: ['🏥', 'Centro Pokémon', 'Cura tutta la squadra, KO compresi.'],
-  boss: ['👑', 'Custode', 'Il Custode della mappa. Vincendo ottieni la medaglia e la squadra viene curata.'],
+  selvatico: [png('leaf-stone'), 'Pokémon selvatico', 'Lotta contro un Pokémon selvatico. Vincendo sali di livello e a volte puoi catturarlo.'],
+  allenatore: [ritratto('youngster'), 'Allenatore', 'Lotta contro un allenatore: più livelli e un piccolo premio.'],
+  elite: [ritratto('acetrainer'), 'Allenatore esperto', 'Squadra più numerosa e più forte. Premio grande.'],
+  cattura: [BALL, 'Zona di cattura', 'Scegli un Pokémon tra tre e aggiungilo alla squadra, senza lottare.'],
+  oggetti: [daFoglio(714), 'Strumenti', 'Prendi uno strumento da tenere, scelto tra tre.'],
+  mosse: [png('tm-normal'), 'Insegnante di mosse', 'Un tuo Pokémon impara una nuova mossa a scelta tra tre.'],
+  scambio: [ritratto('pokemonbreederf'), 'Scambio', 'Cedi un Pokémon per uno misterioso, 3 livelli più alto. Vedi solo uno dei suoi tipi.'],
+  evento: [daFoglio(0), 'Evento', 'Chissà cosa trovi…'],
+  leggendario: [png('master-ball'), 'Pokémon leggendario', 'Un avversario leggendario, molto forte. Se vinci si unisce a te.'],
+  centro: [ritratto('nurse'), 'Centro Pokémon', 'Cura tutta la squadra, KO compresi.'],
+  boss: ['', 'Custode', 'Il Custode della mappa. Vincendo ottieni la medaglia e la squadra viene curata.'],
 };
 const LOTTE = ['selvatico', 'allenatore', 'elite', 'leggendario'];
 // Pesi dei nodi mappa per mappa (ripresi dalla struttura di Pokelike, con elite, leggendari e insegnanti in più)
@@ -234,14 +239,14 @@ const raggiungibili = () => {
   return g.archi[run.strato].filter(([i]) => i === run.pos).map(([, j]) => j);
 };
 function infoNodo(n) {
-  const [ic, nome, desc] = n.tipo === 'boss' && run.mappa >= 8 ? ['👑', CONSIGLIO[n.boss].titolo + ' · ' + CONSIGLIO[n.boss].nome, `Specialista ${TIPI[run.tipiBoss[8 + n.boss]]?.[0] || '?'}. ${n.boss === 4 ? 'L\'ultima lotta.' : 'Vincendo la squadra viene curata.'}`]
-    : n.tipo === 'boss' ? ['👑', 'Custode ' + CUSTODI[run.mappa].nome, `Specialista ${TIPI[run.tipiBoss[run.mappa]][0]}. ${NODI.boss[2]}`] : NODI[n.tipo];
+  const [ic, nome, desc] = n.tipo === 'boss' && run.mappa >= 8 ? [ritratto(CONSIGLIO[n.boss].sprite), CONSIGLIO[n.boss].titolo + ' · ' + CONSIGLIO[n.boss].nome, `Specialista ${TIPI[run.tipiBoss[8 + n.boss]]?.[0] || '?'}. ${n.boss === 4 ? 'L\'ultima lotta.' : 'Vincendo la squadra viene curata.'}`]
+    : n.tipo === 'boss' ? [ritratto(CUSTODI[run.mappa].sprite), 'Custode ' + CUSTODI[run.mappa].nome, `Specialista ${TIPI[run.tipiBoss[run.mappa]][0]}. ${NODI.boss[2]}`] : NODI[n.tipo];
   return { ic, nome, desc };
 }
 let selezionato = null;
 function mappa() {
   if (!run.grafo) { run.grafo = generaGrafo(run.mappa); salvaRun(); }
-  const g = run.grafo, L = g.strati.length, H = 64, alt = (L + 1) * H;
+  const g = run.grafo, L = g.strati.length, H = 72, alt = (L + 1) * H;
   const prossimi = raggiungibili();
   const y = s => alt - (s + 1.5) * H + H / 2, x = (s, i) => (i + 0.5) / g.strati[s].length * 100;
   if (selezionato !== null && !prossimi.includes(selezionato)) selezionato = null;
@@ -255,12 +260,12 @@ function mappa() {
   }).join('')).join('');
   const sel = selezionato !== null ? g.strati[run.strato + 1][selezionato] : null, infS = sel && infoNodo(sel);
   app.innerHTML = `
-    <div class="top"><div><h1>${esc(NOMI_MAPPE[run.mappa])}</h1><div class="mu">Mappa ${run.mappa + 1}/${N_MAPPE} · livello dei nemici ~${livRif(run.mappa, run.strato + 1)}</div></div><button id="esci">Menu</button></div>
+    ${testata(esc(NOMI_MAPPE[run.mappa]), `Mappa ${run.mappa + 1} di ${N_MAPPE}, nemici intorno al livello ${livRif(run.mappa, run.strato + 1)}`, '<button id="esci">Menu</button>')}
     <div class="medaglie">${[...Array(8).keys()].map(i => `<img src="img/medaglie/m${i + 1}.png" alt="" class="${run.medaglie.includes(i) ? '' : 'spenta'}" title="${run.medaglie.includes(i) ? 'Medaglia di ' + CUSTODI[i].nome : 'Medaglia non ancora ottenuta'}">`).join('')}</div>
-    <div class="mappa" style="height:${alt}px"><svg viewBox="0 0 100 ${alt}" preserveAspectRatio="none">${linee}</svg>${nodi}<span class="mstart" style="top:${alt - H / 2}px">●</span></div>
-    <div class="card dett">${sel ? `<div class="nome">${infS.ic} ${esc(infS.nome)}</div><div class="mu">${esc(infS.desc)}${LOTTE.includes(sel.tipo) || sel.tipo === 'boss' ? ` Livello ~${livelloNemico(sel.tipo === 'boss' ? 'boss' : sel.tipo)}${sel.tipo === 'boss' ? '' : ''}.` : ''}</div><button class="pri" id="vai">Vai</button>` : '<div class="mu">Tocca uno dei nodi illuminati per scegliere la strada.</div>'}</div>
+    <div class="mappa" style="height:${alt}px;--sf:url(img/sprites/gen6bgs/bg-${sfondoMappa()}.jpg)"><svg viewBox="0 0 100 ${alt}" preserveAspectRatio="none">${linee}</svg>${nodi}<span class="mstart" style="${run.strato < 0 ? `left:50%;top:${alt - H / 2}px` : `left:${x(run.strato, run.pos)}%;top:${y(run.strato) - 26}px`}">${iconaPoke(run.squadra[0].set.species)}</span></div>
+    <div class="card dett">${sel ? `<div class="nome"><span class="icnodo">${infS.ic}</span>${esc(infS.nome)}</div><div class="mu">${esc(infS.desc)}${LOTTE.includes(sel.tipo) || sel.tipo === 'boss' ? ` Livello ~${livelloNemico(sel.tipo === 'boss' ? 'boss' : sel.tipo)}${sel.tipo === 'boss' ? '' : ''}.` : ''}</div><button class="pri" id="vai">Vai</button>` : '<div class="mu">Tocca uno dei nodi illuminati per scegliere la strada.</div>'}</div>
     <h2>Squadra</h2>${squadraHTML(true)}
-    <div class="riga" style="margin-top:8px"><span class="chip">Pozioni: ${run.borsa.pozione}</span><span class="chip">Revitalizzanti: ${run.borsa.revive}</span></div>`;
+    <div class="riga" style="margin-top:8px"><span class="chip">${png('potion')} Pozioni: ${run.borsa.pozione}</span><span class="chip">${png('revive')} Revitalizzanti: ${run.borsa.revive}</span></div>`;
   $('#esci').addEventListener('click', home);
   app.querySelectorAll('[data-n]').forEach(c => c.addEventListener('click', () => { selezionato = +c.dataset.n; mappa(); }));
   $('#vai')?.addEventListener('click', () => { const i = selezionato; selezionato = null; entra(i); });
@@ -271,8 +276,8 @@ function squadraHTML(azioni) {
     const sp = Dex.species.get(m.set.species), pct = Math.round(m.hp * 100);
     return `<div class="card"><div class="poke">${miniatura(sp.id)}<div style="flex:1"><div class="nome">${esc(sp.name)} <span class="mu">Lv ${m.set.level}</span></div>${sp.types.map(tipoHTML).join('')}
       <div class="barra" style="margin-top:4px"><i class="${pct < 25 ? 'b' : pct < 50 ? 'm' : ''}" style="width:${pct}%"></i></div></div></div>
-      <div class="mu">${m.set.moves.map(id => esc(nMossa(id))).join(' · ')}<br>${m.set.item ? 'Strumento: ' + esc(nStrum(m.set.item)) : 'Nessuno strumento'} · ${esc(nAbil(m.set.ability))}</div>
-      ${azioni ? `<div class="riga">${m.hp <= 0 ? `<button data-rev="${i}" ${run.borsa.revive ? '' : 'disabled'}>Revitalizza</button>` : `<button data-poz="${i}" ${run.borsa.pozione && m.hp < 1 ? '' : 'disabled'}>Pozione</button>`}${i ? `<button data-cap="${i}" title="Metti in testa">⬆ Guida</button>` : ''}</div>` : ''}</div>`;
+      <div class="mu">${m.set.moves.map(id => esc(nMossa(id))).join(' · ')}<br>${m.set.item ? iconaStrum(m.set.item) + esc(nStrum(m.set.item)) : 'Nessuno strumento'} · ${esc(nAbil(m.set.ability))}</div>
+      ${azioni ? `<div class="riga">${m.hp <= 0 ? `<button data-rev="${i}" ${run.borsa.revive ? '' : 'disabled'}>Revitalizza</button>` : `<button data-poz="${i}" ${run.borsa.pozione && m.hp < 1 ? '' : 'disabled'}>Pozione</button>`}${i ? `<button data-cap="${i}" title="Metti in testa alla squadra">In testa</button>` : ''}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function collegaSquadra(ridisegna) {
@@ -328,7 +333,7 @@ function evento() {
   if (e === 'allenamento') { const m = run.squadra.reduce((a, b) => a.set.level <= b.set.level ? a : b); m.set.level = Math.min(100, m.set.level + 3); testo = `Un istruttore allena ${m.set.name}: +3 livelli.`; }
   if (e === 'trappola') { run.squadra.forEach(m => { if (m.hp > 0) m.hp = Math.max(0.05, m.hp - 0.25); }); testo = 'Una frana! I tuoi Pokémon perdono un quarto dei PS.'; }
   salvaRun();
-  app.innerHTML = `<h1>Evento</h1><div class="card"><p>${testo}</p><button class="pri" id="ok">Prosegui</button></div>`;
+  app.innerHTML = `${testata('Evento')}<div class="card"><p>${testo}</p><button class="pri" id="ok">Prosegui</button></div>`;
   $('#ok').addEventListener('click', avanza);
 }
 
@@ -417,88 +422,82 @@ async function lotta(tipo) {
   battle.setPlayer('p2', { name: avv.info.selvatico ? 'Selvatico' : avv.info.nome, team: avv.team });
 
   const intro = avv.info.selvatico ? `Appare un ${esc(avv.team[0].name)} selvatico!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`;
+  let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
   app.innerHTML = `
-    <div class="top"><b>${esc(NOMI_MAPPE[run.mappa])} · ${esc(avv.info.titolo || NODI[tipo][1])}</b><span class="mu" id="contaNem"></span></div>
-    <div class="campo">
-      <div class="lato lnem"><img class="spr" id="sprNem" alt=""></div>
-      <div class="lato lmio"><img class="spr" id="sprMio" alt=""></div>
-      <div class="info nem" id="infoNem"></div><div class="info mio" id="infoMio"></div>
-    </div>
-    <div class="log" id="log"></div>
+    <div class="sfida">${avv.info.sprite ? ritratto(avv.info.sprite) : ''}<div><b>${esc(avv.info.selvatico ? NODI[tipo][1] : avv.info.titolo + ' ' + avv.info.nome)}</b><span class="mu">${esc(NOMI_MAPPE[run.mappa])}</span></div>
+      <div class="balls" id="contaNem"></div><button id="rapida"></button></div>
+    <div class="campo"><div class="battle" id="campo"></div></div>
+    <div class="log" id="log" role="log"></div>
     <div id="comandi"></div>`;
   const logEl = $('#log');
   const scrivi = (t, cls = '') => { const p = document.createElement('p'); p.innerHTML = t; if (cls) p.className = cls; logEl.append(p); logEl.scrollTop = logEl.scrollHeight; };
   scrivi(intro);
-  const vista = { mio: {}, nem: {} };          // stato mostrato (aggiornato riga per riga)
-  const pokeDi = (sideId, nome) => battle[sideId].pokemon.find(p => p.name === nome) || battle[sideId].active[0];
-  function aggiornaInfo(l) {
-    const v = vista[l]; if (!v.p) return;
-    const p = v.p, pct = Math.max(0, Math.round(v.pct)), st = p.status && STATI[p.status];
-    const tipi = (p.terastallized ? [p.terastallized] : p.getTypes()).map(tipoHTML).join('');
-    $(l === 'mio' ? '#infoMio' : '#infoNem').innerHTML = `<b>${esc(p.name)}</b> <span>Lv ${p.level}</span>${st ? `<span class="st" style="background:${st[1]}">${st[0]}</span>` : ''}<div>${tipi}</div>
-      <div class="barra"><i class="${pct < 25 ? 'b' : pct < 50 ? 'm' : ''}" style="width:${pct}%"></i></div>
-      <div style="font-size:11px">${l === 'mio' ? `${Math.max(0, Math.round(v.pct * p.maxhp / 100))}/${p.maxhp} PS` : pct + '%'}</div>`;
+  let koNem = 0;
+  const contaNemici = () => { $('#contaNem').innerHTML = avv.info.selvatico ? '' : avv.team.map((_, i) => `<span class="${i < avv.team.length - koNem ? '' : 'ko'}">${BALL}</span>`).join(''); };
+  contaNemici();
+
+  const nem = s => (lato(s) === 'nem' ? (avv.info.selvatico ? 'Il ' : 'Il nemico ') : '') + esc(nomeDa(s));
+  const nemm = s => nem(s).replace(/^Il /, 'il ');
+  const di = s => lato(s) === 'nem' ? 'del' + nem(s).slice(2) : 'di ' + esc(nomeDa(s));
+  // testo italiano di una riga del registro di Showdown
+  function testoDi(r) {
+    const a = r.split('|'), k = a[1];
+    if (k === 'switch' || k === 'drag') return lato(a[2]) === 'mio' ? `Vai, ${esc(nomeDa(a[2]))}!` : avv.info.selvatico ? '' : `${esc(avv.info.nome)} manda in campo ${esc(nomeDa(a[2]))}!`;
+    if (k === 'move') return `${nem(a[2])} usa <b>${esc(nMossa(a[3]))}</b>!`;
+    if (k === '-damage' || k === '-heal') {
+      const da = (a[4] || '').replace('[from] ', '').replace(/^(item|ability|move): /, '');
+      return da ? k === '-damage' ? `${nem(a[2])} è colpito da ${esc(traduci(da))}.` : `${nem(a[2])} recupera PS (${esc(traduci(da))}).` : '';
+    }
+    if (k === '-supereffective') return 'È superefficace!';
+    if (k === '-resisted') return 'Non è molto efficace…';
+    if (k === '-immune') return `Non ha effetto su ${nemm(a[2])}…`;
+    if (k === '-crit') return 'Brutto colpo!';
+    if (k === '-miss') return `${nem(a[3] || a[2])} evita l'attacco!`;
+    if (k === '-fail') return 'Ma non ha effetto!';
+    if (k === 'faint') return `${nem(a[2])} è esausto!`;
+    if (k === '-status') return `${nem(a[2])} ${STATI[a[3]] ? STATI[a[3]][2] : 'è ' + a[3]}!`;
+    if (k === '-curestatus') return `${nem(a[2])} è guarito.`;
+    if (k === '-boost' || k === '-unboost') return +a[4] ? `${STAT[a[3]] || a[3]} ${di(a[2])} ${k === '-boost' ? 'aumenta' : 'diminuisce'}${+a[4] > 1 ? ' molto' : ''}!` : '';
+    if (k === 'cant') return `${nem(a[2])} non riesce a muoversi${a[3] === 'slp' ? ': dorme' : a[3] === 'par' ? ': è paralizzato' : a[3] === 'frz' ? ': è congelato' : ''}!`;
+    if (k === '-terastallize') return `${nem(a[2])} si teracristallizza: tipo ${(TIPI[a[3]] || [a[3]])[0]}!`;
+    if (k === '-weather' && !r.includes('[upkeep]')) return { RainDance: 'Inizia a piovere.', SunnyDay: 'Il sole picchia forte.', Sandstorm: 'Si alza una tempesta di sabbia.', Snowscape: 'Inizia a nevicare.', none: 'Il tempo torna sereno.' }[a[2]] || '';
+    if (k === '-ability' && a[3]) return `Abilità ${esc(nAbil(a[3]))} ${di(a[2])}.`;
+    if (k === '-enditem' && !r.includes('[eat]')) return `${nem(a[2])} consuma ${esc(nStrum(a[3]))}.`;
+    if (k === '-activate' && a[2] && a[3]) return `${esc(traduci(a[3].replace(/^(move|ability|item): /, '')))} (${nemm(a[2])}).`;
+    return '';
   }
-  function mostraInCampo(l, p) {
-    vista[l] = { p, pct: p.hp / p.maxhp * 100 };
-    const img = $(l === 'mio' ? '#sprMio' : '#sprNem');
-    img.src = sprite(p.species.id, l === 'mio') || ''; img.classList.remove('ko'); img.style.visibility = img.src ? '' : 'hidden';
-    aggiornaInfo(l);
+  function alTesto(r) {
+    const a = r.split('|');
+    if (a[1] === 'faint' && lato(a[2]) === 'nem') { koNem++; contaNemici(); }
+    if (a[1] === 'turn') scrivi(`Turno ${a[2]}`, 't');
+    const t = testoDi(r); if (t) scrivi(t);
+    return t;
   }
-  function contaNemici() { $('#contaNem').textContent = avv.info.selvatico ? '' : '● '.repeat(battle.p2.pokemon.filter(p => !p.fainted).length) + '○ '.repeat(battle.p2.pokemon.filter(p => p.fainted).length); }
+  const campo = VELOCE ? { mostra: async righe => righe.forEach(alTesto), chiudi() {}, velocita() {} } : creaCampo({ cornice: $('#campo'), sfondo: tipo === 'boss' && run.mappa < 8 ? 'elite4drake' : sfondoMappa(), nome: traduci, tipi: TIPI, alTesto, veloce: rapida });
+  const scriviRapida = () => { $('#rapida').textContent = rapida ? 'Velocità: rapida' : 'Velocità: normale'; };
+  scriviRapida();
+  $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
 
   let letto = 0;
-  async function riproduci() {
-    const righe = battle.log.slice(letto); letto = battle.log.length;
-    for (let n = 0; n < righe.length; n++) {
-      const r = righe[n];
-      if (r.startsWith('|split|')) { n++; continue; }   // salta la riga privata, si usa quella pubblica
-      const a = r.split('|'); const k = a[1]; const nem = s => (lato(s) === 'nem' ? (avv.info.selvatico ? 'Il ' : 'Il nemico ') : '') + esc(nomeDa(s));
-      const nemm = s => nem(s).replace(/^Il /, 'il ');
-      const di = s => lato(s) === 'nem' ? 'del' + nem(s).slice(2).replace(/^ /, ' ') : 'di ' + esc(nomeDa(s));
-      let t = '', attesa = 0;
-      if (k === 'switch' || k === 'drag') {
-        const l = lato(a[2]), p = pokeDi(l === 'mio' ? 'p1' : 'p2', nomeDa(a[2]));
-        mostraInCampo(l, p); if (a[4]) { vista[l].pct = parseHP(a[4]); aggiornaInfo(l); }
-        t = l === 'mio' ? `Vai, ${esc(p.name)}!` : avv.info.selvatico ? '' : `${esc(avv.info.nome)} manda in campo ${esc(p.name)}!`; attesa = 450; contaNemici();
-      } else if (k === 'move') { t = `${nem(a[2])} usa <b>${esc(nMossa(a[3]))}</b>!`; attesa = 450; }
-      else if (k === '-damage' || k === '-heal' || k === '-sethp') {
-        const l = lato(a[2]); if (vista[l].p) { vista[l].pct = parseHP(a[3]); aggiornaInfo(l); }
-        const da = (a[4] || '').replace('[from] ', '');
-        if (da) { const nomeDa_ = da.replace(/^(item|ability): /, ''); t = k === '-damage' ? `${nem(a[2])} è colpito da ${esc(traduci(nomeDa_))}.` : `${nem(a[2])} recupera PS (${esc(traduci(nomeDa_))}).`; }
-        attesa = 300;
-      }
-      else if (k === '-supereffective') t = 'È superefficace!';
-      else if (k === '-resisted') t = 'Non è molto efficace…';
-      else if (k === '-immune') t = `Non ha effetto su ${nemm(a[2])}…`;
-      else if (k === '-crit') t = 'Brutto colpo!';
-      else if (k === '-miss') t = `${nem(a[3] || a[2])} evita l'attacco!`;
-      else if (k === '-fail') t = 'Ma non ha effetto!';
-      else if (k === 'faint') { const l = lato(a[2]); $(l === 'mio' ? '#sprMio' : '#sprNem').classList.add('ko'); t = `${nem(a[2])} è esausto!`; attesa = 600; contaNemici(); }
-      else if (k === '-status') { const l = lato(a[2]); aggiornaInfo(l); t = `${nem(a[2])} ${STATI[a[3]] ? STATI[a[3]][2] : 'è ' + a[3]}!`; }
-      else if (k === '-curestatus') { aggiornaInfo(lato(a[2])); t = `${nem(a[2])} è guarito.`; }
-      else if (k === '-boost' || k === '-unboost') { const n = +a[4]; t = `${STAT[a[3]] || a[3]} ${di(a[2])} ${k === '-boost' ? 'aumenta' : 'diminuisce'}${n > 1 ? ' molto' : ''}!`; }
-      else if (k === 'cant') t = `${nem(a[2])} non riesce a muoversi${a[3] === 'slp' ? ': dorme' : a[3] === 'par' ? ': è paralizzato' : a[3] === 'frz' ? ': è congelato' : ''}!`;
-      else if (k === '-terastallize') { aggiornaInfo(lato(a[2])); t = `${nem(a[2])} si teracristallizza: tipo ${(TIPI[a[3]] || [a[3]])[0]}!`; attesa = 500; }
-      else if (k === '-weather' && !r.includes('[upkeep]')) t = { RainDance: 'Inizia a piovere.', SunnyDay: 'Il sole picchia forte.', Sandstorm: 'Si alza una tempesta di sabbia.', Snowscape: 'Inizia a nevicare.', none: 'Il tempo torna sereno.' }[a[2]] || '';
-      else if (k === '-ability' && a[3]) t = `Abilità ${esc(nAbil(a[3]))} ${di(a[2])}.`;
-      else if (k === '-enditem' && !r.includes('[eat]')) t = `${nem(a[2])} consuma ${esc(nStrum(a[3]))}.`;
-      else if (k === '-activate' && a[3]) t = `${esc(traduci(a[3].replace(/^(move|ability|item): /, '')))} (${nemm(a[2])}).`;
-      else if (k === 'turn') { scrivi(`Turno ${a[2]}`, 't'); }
-      if (t) { scrivi(t); }
-      if (attesa) await pausa(attesa); else if (t) await pausa(220);
+  function riproduci() {
+    const righe = [];
+    for (; letto < battle.log.length; letto++) {
+      const r = battle.log[letto];
+      if (r.startsWith('|split|')) { righe.push(battle.log[letto + (r === '|split|p1' ? 1 : 2)]); letto += 2; }   // PS esatti per i tuoi, in percentuale per gli altri
+      else if (r) righe.push(r);
     }
+    return campo.mostra(righe);
   }
 
   function comandi() {
     const req = battle.p1.activeRequest, box = $('#comandi');
     if (!req || req.wait) { box.innerHTML = ''; return; }
-    const squadra = (forzato) => `<div class="squadra">${battle.p1.pokemon.map((p, i) => `<button data-sw="${i + 1}" ${p.fainted || p.isActive ? 'disabled' : ''}>${miniatura(p.species.id)}<span><b>${esc(p.name)}</b><br><small>${p.fainted ? 'KO' : Math.round(p.hp / p.maxhp * 100) + '%'} · Lv ${p.level}</small></span></button>`).join('')}</div>${forzato ? '' : '<p><button id="annulla">Indietro</button></p>'}`;
+    const squadra = (forzato) => `<div class="squadra">${battle.p1.pokemon.map((p, i) => `<button data-sw="${i + 1}" ${p.fainted || p.isActive ? 'disabled' : ''}>${iconaPoke(p.species.id)}<span><b>${esc(p.name)}</b><br><small>${p.fainted ? 'KO' : Math.round(p.hp / p.maxhp * 100) + '%'} · Lv ${p.level}</small></span></button>`).join('')}</div>${forzato ? '' : '<p><button id="annulla">Indietro</button></p>'}`;
     if (req.forceSwitch) { box.innerHTML = '<b>Chi mandi in campo?</b>' + squadra(true); }
     else {
       const a = req.active[0], trap = a.trapped || a.maybeTrapped;
       box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => { const mv = Dex.moves.get(m.id), col = (TIPI[mv.type] || ['', '#777'])[1];
-        return `<button data-mv="${i + 1}" style="border-left-color:${col}" ${m.disabled || m.pp === 0 ? 'disabled' : ''} title="${esc(dMossa(m.id))}"><b>${esc(nMossa(m.id))}</b><small>${(TIPI[mv.type] || [mv.type])[0]} · ${mv.category === 'Status' ? 'Stato' : mv.category === 'Physical' ? 'Fisico ' + mv.basePower : 'Speciale ' + mv.basePower} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${efficaciaTesto(mv, battle.p2.active[0]) ? ' · ' + efficaciaTesto(mv, battle.p2.active[0]) : ''}</small></button>`; }).join('')}</div>
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${m.disabled || m.pp === 0 ? 'disabled' : ''} title="${esc(dMossa(m.id))}"><b>${esc(nMossa(m.id))}</b><small>${(TIPI[mv.type] || [mv.type])[0]} · ${mv.category === 'Status' ? 'Stato' : mv.category === 'Physical' ? 'Fisico ' + mv.basePower : 'Speciale ' + mv.basePower} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${efficaciaTesto(mv, battle.p2.active[0]) ? ' · ' + efficaciaTesto(mv, battle.p2.active[0]) : ''}</small></button>`; }).join('')}</div>
         <div class="riga" style="margin-top:8px">
           <button id="cambia" ${trap || !battle.p1.pokemon.some(p => !p.fainted && !p.isActive) ? 'disabled' : ''}>Cambia Pokémon</button>
           ${a.canTerastallize ? `<label class="chip"><input type="checkbox" id="tera"> Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})</label>` : ''}
@@ -524,7 +523,7 @@ async function lotta(tipo) {
   function fineLotta() {
     const vinto = battle.winner === 'Tu';
     battle.p1.pokemon.forEach(p => { const m = inCampo.find(x => x.set === p.set); if (m) m.hp = p.fainted ? 0 : p.hp / p.maxhp; });
-    if (!vinto) { scrivi('<b>Tutta la tua squadra è esausta…</b>'); salvaRun(); return setTimeout(() => fine(false), 1500); }
+    if (!vinto) { scrivi('<b>Tutta la tua squadra è esausta…</b>'); salvaRun(); return setTimeout(() => { campo.chiudi(); fine(false); }, 1500); }
     // esperienza: livelli fissi per tipo di lotta, più un recupero per chi è indietro rispetto alla mappa
     const base = { selvatico: 1, allenatore: 2, elite: 3, leggendario: 2, boss: 3 }[tipo], rif = livRif();
     const su = [];
@@ -541,17 +540,16 @@ async function lotta(tipo) {
     const unisce = tipo === 'leggendario' || tipo === 'selvatico' && Math.random() < 0.4;
     run.premio = { tipo, set: unisce ? Object.assign(JSON.parse(JSON.stringify(avv.team[0])), { item: '' }) : null };
     run.inCorso = 'premio';
-    if (tipo === 'boss' && run.mappa >= 8 && run.boss === 4) { salvaRun(); $('#comandi').innerHTML = '<button class="pri" id="avanti">Avanti</button>'; return $('#avanti').addEventListener('click', () => fine(true)); }
+    if (tipo === 'boss' && run.mappa >= 8 && run.boss === 4) { salvaRun(); $('#comandi').innerHTML = '<button class="pri" id="avanti">Avanti</button>'; return $('#avanti').addEventListener('click', () => { campo.chiudi(); fine(true); }); }
     salvaRun();
     $('#comandi').innerHTML = '<button class="pri" id="avanti">Avanti</button>';
-    $('#avanti').addEventListener('click', ricompense);
+    $('#avanti').addEventListener('click', () => { campo.chiudi(); ricompense(); });
   }
 
   await turnoIA();
   await riproduci();
   comandi();
 }
-function parseHP(s) { const [a, b] = s.split(' ')[0].split('/'); return b ? +a / +b * 100 : 0; }
 function traduci(s) { return { psn: 'veleno', tox: 'veleno', brn: 'scottatura', Sandstorm: 'tempesta di sabbia', confusion: 'confusione', 'Stealth Rock': 'Levitoroccia', Spikes: 'Punte', 'Life Orb': 'Assorbisfera', Leftovers: 'Avanzi', 'Rocky Helmet': 'Bitorzolelmo', Recoil: 'contraccolpo', recoil: 'contraccolpo', drain: 'assorbimento' }[s] || (TXT_IT.Items[toID(s)] || TXT_IT.Abilities[toID(s)] || TXT_IT.Moves[toID(s)])?.name || s; }
 function efficaciaTesto(mv, bersaglio) {
   if (!bersaglio || mv.category === 'Status') return '';
@@ -575,11 +573,11 @@ function ricompense() {
       : mischia([{ k: 'pozioni', n: 2 }, { k: 'revive', n: 1 }, { k: 'caramelle', n: 2 }, { k: 'pozioni', n: 1, revive: 1 }]).slice(0, 2);
     salvaRun();
   }
-  const ICONE = { strumento: '🎒', caramelle: '🍬', pozioni: '🧪', revive: '💎', mossa: '📀' };
+  const ICONE = { strumento: daFoglio(714), caramelle: png('rare-candy'), pozioni: png('potion'), revive: png('revive'), mossa: png('tm-normal') };
   const nome = o => ({ strumento: 'Strumento', caramelle: `Caramelle Rare (+${o.n})`, pozioni: o.revive ? 'Pozione e Revitalizzante' : `${o.n} Pozion${o.n > 1 ? 'i' : 'e'}`, revive: `${o.n} Revitalizzant${o.n > 1 ? 'i' : 'e'}`, mossa: 'Nuova mossa' }[o.k]);
   const desc = o => ({ strumento: 'Scegli tra ' + (o.items || []).map(x => esc(nStrum(x))).join(', ') + '.', caramelle: `Un Pokémon a scelta sale di ${o.n} livelli.`, pozioni: 'Una Pozione cura metà dei PS fuori dalla lotta.', revive: 'Rianima un Pokémon esausto con metà dei PS.', mossa: 'Un Pokémon a scelta impara una mossa tra tre proposte.' }[o.k]);
   const disegna = () => {
-    app.innerHTML = `<h1>Premio</h1><p class="mu">Scegline uno.</p>
+    app.innerHTML = `${testata('Premio', 'Scegline uno')}
       <div class="griglia">${pr.opz.map((o, i) => `<div class="card click" data-r="${i}"><div class="nodo">${ICONE[o.k]}</div><div class="nome">${nome(o)}</div><div class="mu">${desc(o)}</div></div>`).join('')}</div>
       <div class="riga" style="margin-top:10px">${run.cambi && grande ? `<button id="rer">Estrai di nuovo (${run.cambi})</button>` : ''}<button id="salta">Salta</button></div>`;
     app.querySelectorAll('[data-r]').forEach(c => c.addEventListener('click', () => prendi(pr.opz[+c.dataset.r])));
@@ -597,7 +595,7 @@ function ricompense() {
   disegna();
 }
 function sceltaPokemon(titolo, fatto, annulla, anchePiene) {
-  app.innerHTML = `<h1>${esc(titolo)}</h1><div class="griglia">${run.squadra.map((m, i) => `<div class="card click" data-i="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)}</div><div class="mu">Lv ${m.set.level} · ${m.hp <= 0 ? 'KO' : Math.round(m.hp * 100) + '%'}${m.set.item ? ' · ' + esc(m.set.item) : ''}</div></div></div></div>`).join('')}</div>
+  app.innerHTML = `${testata(esc(titolo))}<div class="griglia">${run.squadra.map((m, i) => `<div class="card click" data-i="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)}</div><div class="mu">Lv ${m.set.level} · ${m.hp <= 0 ? 'KO' : Math.round(m.hp * 100) + '%'}${m.set.item ? ' · ' + iconaStrum(m.set.item) + esc(nStrum(m.set.item)) : ''}</div></div></div></div>`).join('')}</div>
     <p><button id="ann">Indietro</button></p>`;
   app.querySelectorAll('[data-i]').forEach(c => c.addEventListener('click', () => fatto(run.squadra[+c.dataset.i])));
   $('#ann').addEventListener('click', () => annulla ? annulla() : mappa());
@@ -605,9 +603,9 @@ function sceltaPokemon(titolo, fatto, annulla, anchePiene) {
 function sceltaStrumento(items, titolo, dopo, annulla) {
   let item = items[0];
   const disegna = () => {
-    app.innerHTML = `<h1>${esc(titolo)}</h1><div class="riga">${items.map(i => `<button data-it="${esc(i)}" class="${i === item ? 'pri' : ''}" title="${esc(dStrum(i))}">${esc(nStrum(i))}</button>`).join('')}</div>
+    app.innerHTML = `${testata(esc(titolo))}<div class="riga">${items.map(i => `<button data-it="${esc(i)}" class="${i === item ? 'pri' : ''}" title="${esc(dStrum(i))}">${iconaStrum(i)}${esc(nStrum(i))}</button>`).join('')}</div>
       <p class="mu"><b>${esc(nStrum(item))}</b>: ${esc(dStrum(item))}</p><h2>A chi lo dai?</h2>
-      <div class="griglia">${run.squadra.map((m, i) => `<div class="card click" data-i="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)}</div><div class="mu">${m.set.item ? 'Ha ' + esc(nStrum(m.set.item)) + ' (verrà sostituito)' : 'Nessuno strumento'}</div></div></div></div>`).join('')}</div>
+      <div class="griglia">${run.squadra.map((m, i) => `<div class="card click" data-i="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)}</div><div class="mu">${m.set.item ? iconaStrum(m.set.item) + 'Ha ' + esc(nStrum(m.set.item)) + ' (verrà sostituito)' : 'Nessuno strumento'}</div></div></div></div>`).join('')}</div>
       ${annulla ? '<p><button id="ann">Lascia perdere</button></p>' : ''}`;
     $('#ann')?.addEventListener('click', annulla);
     app.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => { item = b.dataset.it; disegna(); }));
@@ -638,7 +636,7 @@ function nodoCattura() {
   catturaDa(sets, 'Zona di cattura', avanza);
 }
 function catturaDa(sets, titolo, dopo) {
-  app.innerHTML = `<h1>${esc(titolo)}</h1><p class="mu">${sets.length > 1 ? 'Scegli chi catturare.' : ''} ${run.squadra.length >= 6 ? 'Squadra piena: dovrai lasciarne andare uno.' : ''}</p>
+  app.innerHTML = `${testata(esc(titolo))}<p class="mu">${sets.length > 1 ? 'Scegli chi catturare.' : ''} ${run.squadra.length >= 6 ? 'Squadra piena: dovrai lasciarne andare uno.' : ''}</p>
     <div class="griglia">${sets.map((set, i) => schedaSpecie(set.species, `<div><b>Lv ${set.level}</b></div><div class="mu">${set.moves.map(x => esc(nMossa(x))).join(' · ')}<br>${esc(nAbil(set.ability))}</div>`).replace('data-sp=', `data-k="${i}" data-sp=`)).join('')}</div>
     <p><button id="salta">Non catturare</button></p>`;
   app.querySelectorAll('[data-k]').forEach(c => c.addEventListener('click', () => {
@@ -652,14 +650,14 @@ function catturaDa(sets, titolo, dopo) {
 function nodoScambio() {
   // per ognuno dei tuoi Pokémon un'offerta misteriosa: specie della mappa successiva, 3 livelli in più
   const offerte = offertaFissa(() => run.squadra.map(m => { const s = creaSet(pesca(poolMappa(Math.min(8, run.mappa + 1))), m.set.level + 3); return { uid: m.uid, set: s, tipo: pesca(Dex.species.get(s.species).types) }; }));
-  app.innerHTML = `<h1>Scambio</h1><p class="mu">Un allenatore ti offre un Pokémon misterioso, 3 livelli più alto di quello che cedi. Vedi solo uno dei suoi tipi. Lo strumento resta al nuovo arrivato.</p>
-    <div class="griglia">${run.squadra.map((m, i) => { const o = offerte.find(x => x.uid === m.uid); return o ? `<div class="card click" data-sc="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)} <span class="mu">Lv ${m.set.level}</span></div><div class="mu">↓ in cambio di ↓</div></div></div><div>❔ ${tipoHTML(o.tipo)} <b>Lv ${o.set.level}</b></div></div>` : ''; }).join('')}</div>
+  app.innerHTML = `${testata('Scambio')}<p class="mu">Un allenatore ti offre un Pokémon misterioso, 3 livelli più alto di quello che cedi. Vedi solo uno dei suoi tipi. Lo strumento resta al nuovo arrivato.</p>
+    <div class="griglia">${run.squadra.map((m, i) => { const o = offerte.find(x => x.uid === m.uid); return o ? `<div class="card click" data-sc="${i}"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)} <span class="mu">Lv ${m.set.level}</span></div><div class="mu">in cambio di</div></div></div><div class="riga">${iconaPoke('', 'grande')} ${tipoHTML(o.tipo)} <b>Lv ${o.set.level}</b></div></div>` : ''; }).join('')}</div>
     <p><button id="salta">Rifiuta</button></p>`;
   app.querySelectorAll('[data-sc]').forEach(c => c.addEventListener('click', () => {
     const m = run.squadra[+c.dataset.sc], o = offerte.find(x => x.uid === m.uid);
     o.set.item = m.set.item; run.squadra[+c.dataset.sc] = { set: o.set, hp: 1, uid: Math.random().toString(36).slice(2) };
     salvaRun();
-    app.innerHTML = `<h1>Scambio fatto!</h1><div class="card"><div class="poke">${miniatura(o.set.species)}<div><div class="nome">${esc(o.set.name)} <span class="mu">Lv ${o.set.level}</span></div>${Dex.species.get(o.set.species).types.map(tipoHTML).join('')}</div></div><div class="mu">${o.set.moves.map(x => esc(nMossa(x))).join(' · ')}</div></div><p><button class="pri" id="ok">Prosegui</button></p>`;
+    app.innerHTML = `${testata('Scambio fatto!')}<div class="card"><div class="poke">${miniatura(o.set.species)}<div><div class="nome">${esc(o.set.name)} <span class="mu">Lv ${o.set.level}</span></div>${Dex.species.get(o.set.species).types.map(tipoHTML).join('')}</div></div><div class="mu">${o.set.moves.map(x => esc(nMossa(x))).join(' · ')}</div></div><p><button class="pri" id="ok">Prosegui</button></p>`;
     $('#ok').addEventListener('click', avanza);
   }));
   $('#salta').addEventListener('click', avanza);
@@ -691,7 +689,7 @@ function nodoMosse(dopo, annulla) {
     const desc = mv => `${tipoHTML(mv.type)} ${mv.category === 'Status' ? 'Stato' : (mv.category === 'Physical' ? 'Fisico ' : 'Speciale ') + mv.basePower}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}<br><span class="mu">${esc(dMossa(mv.id))}</span>`;
     let scelta = null;
     const disegna = () => {
-      app.innerHTML = `<h1>${esc(m.set.name)} può imparare…</h1>
+      app.innerHTML = `${testata(esc(m.set.name) + ' può imparare…')}
         <div class="griglia">${prop.map((mv, i) => `<div class="card click ${scelta === i ? 'sel' : ''}" data-mn="${i}"><div class="nome">${esc(nMossa(mv.id))}</div><div>${desc(mv)}</div></div>`).join('')}</div>
         ${scelta === null ? '' : `<h2>Quale mossa dimentica?</h2><div class="griglia">${m.set.moves.map((x, i) => { const mv = Dex.moves.get(x); return `<div class="card click" data-dim="${i}"><div class="nome">${esc(nMossa(mv.id))}</div><div>${desc(mv)}</div></div>`; }).join('')}</div>`}
         <p><button id="ann">Lascia perdere</button></p>`;
@@ -713,12 +711,12 @@ function fine(vetta) {
   if (valore >= (meta.recordValore || 0)) { meta.recordValore = valore; meta.recordTesto = vetta ? 'Vetta conquistata' : consiglio ? `Vetta, ${consiglio}/5` : `${med} medaglie`; }
   salvaMeta();
   const squadra = run.squadra; run = null; salvaRun();
-  app.innerHTML = `<h1>${vetta ? '👑 Hai conquistato la Vetta!' : 'Scalata finita'}</h1>
-    <p>${vetta ? 'Hai battuto il Consiglio e la Campionessa.' : `Medaglie ottenute: ${med}${consiglio ? `, membri del Consiglio battuti: ${consiglio}` : ''}.`} Guadagni <b>${punti} punti</b>.</p>
+  app.innerHTML = `${testata(vetta ? 'Hai conquistato la Vetta!' : 'Scalata finita')}
+    <p>${vetta ? 'Hai battuto il Consiglio e la Campionessa.' : `Medaglie ottenute: ${med}${consiglio ? `, membri del Consiglio battuti: ${consiglio}` : ''}.`} Guadagni <b>${punti} ${punti === 1 ? 'punto' : 'punti'}</b>.</p>
     <div class="griglia">${squadra.map(m => `<div class="card"><div class="poke">${miniatura(m.set.species)}<div><div class="nome">${esc(m.set.name)}</div><div class="mu">Lv ${m.set.level}</div></div></div></div>`).join('')}</div>
     <p><button class="pri" id="ok">Torna al menu</button></p>`;
   $('#ok').addEventListener('click', home);
 }
 
 // ---------- avvio ----------
-fetch('sprite.json').then(r => r.ok ? r.json() : SPR).then(d => { SPR = d; }).catch(() => {}).finally(home);
+home();
