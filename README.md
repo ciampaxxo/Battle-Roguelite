@@ -38,6 +38,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `engine/testi.json` e `img/tipi/`: descrizioni italiane e icone dei tipi. Si rigenerano con `tools/testi-italiani.mjs`.
 - `img/volti/` e `img/sfocati/`: visi degli allenatori per la mappa e sfondi sfocati. Si rigenerano con `python3 tools/volti.py`.
 - `img/medaglie/` e icone dell'app: da [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
+- `tools/versione.mjs`: da lanciare prima di ogni pubblicazione, evita che i browser mescolino file vecchi e nuovi.
 - `LICENZE.md`: crediti e licenze.
 - `tools/build-engine.mjs`: rigenera `engine/`. Clona `smogon/pokemon-showdown`, esegui `npm ci` nella cartella del clone, poi `node tools/build-engine.mjs /percorso/del/clone`.
 
