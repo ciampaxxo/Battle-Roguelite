@@ -82,13 +82,14 @@ export const testataCon = (sfondo, titolo, sotto = '', dentro = '') => {
 export const TOCCO = 'role="button" tabindex="0"';      // schede da toccare: si usano anche da tastiera
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]')) { e.preventDefault(); e.target.click(); } });
 const SIGLE = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
+const STAT_BREVI = { ...Object.fromEntries(SIGLE), accuracy: 'Prec', evasion: 'Elus' };
 /** Statistiche come barrette. max: valore che riempie la barra (160 per le basi, 450 per quelle al livello 100). */
 export const statHTML = (v, max = 160) => `<div class="stats">${SIGLE.map(([k, n]) => { const q = Math.min(1, v[k] / max); return `<span class="${q < .35 ? 'q1' : q < .52 ? 'q2' : q < .7 ? 'q3' : 'q4'}"><small>${n}</small><b>${v[k]}</b><i style="--q:${Math.round(q * 100)}%"></i></span>`; }).join('')}</div>`;
 export const barraPS = q => `<span class="barra"><i class="${q < .25 ? 'b' : q < .5 ? 'm' : ''}" style="width:${Math.round(q * 100)}%"></i></span>`;
 export const catMossa = mv => mv.category === 'Status' ? 'Stato' : `${mv.category === 'Physical' ? 'Fisico' : 'Speciale'} ${mv.basePower || 'variabile'}`;
 export const mossaMini = id => { const mv = Dex.moves.get(id); return `<span class="mv" style="--t:${coloreTipo(mv.type)}">${tipoIco(mv.type)}${esc(nMossa(id))}</span>`; };
 /** Una mossa intera: nome, tipo, categoria, precisione, descrizione. corta: senza descrizione. */
-export const cartaMossa = (id, attr = '', { corta = false, cls = '' } = {}) => { const mv = Dex.moves.get(id); return `<${attr.startsWith('data-dim') ? 'button' : 'div'} class="card mossa ${attr ? 'click' : ''} ${cls}" style="--t:${coloreTipo(mv.type)}" ${attr} ${attr ? TOCCO : ''}><div class="riga-n">${tipoIco(mv.type)}<b class="nome">${esc(nMossa(id))}</b></div><div class="dett">${catMossa(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}${corta ? '' : ` · ${mv.pp * 1.6 | 0} PP`}</div>${corta ? '' : `<div class="mu">${esc(dMossa(id))}</div>`}</${attr.startsWith('data-dim') ? 'button' : 'div'}>`; };
+export const cartaMossa = (id, attr = '', { corta = false, cls = '' } = {}) => { const mv = Dex.moves.get(id); return `<${attr.startsWith('data-dim') ? 'button' : 'div'} class="card mossa ${attr ? 'click' : ''} ${cls}" style="--t:${coloreTipo(mv.type)}" ${attr} ${attr ? TOCCO : ''}><div class="riga-n">${tipoIco(mv.type)}<b class="nome">${esc(nMossa(id))}</b></div><div class="dett">${catMossa(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}${corta ? '' : ` · ${mv.pp * 1.6 | 0} PP${testoEffetti(effettiMossa(id)).map(t => ' · ' + t).join('')}`}</div>${corta ? '' : `<div class="mu">${esc(dMossa(id))}</div>`}</${attr.startsWith('data-dim') ? 'button' : 'div'}>`; };
 /** Scheda di un Pokémon, uguale in tutte le schermate: si mostra solo quello che viene passato. */
 export function cartaPoke({ specie, lv, hp, stat, max, mosse, abil, strum, natura, extra = '', attr = '', cls = '' }) {
   const s = Dex.species.get(specie), [a, b = a] = s.types.map(coloreTipo);
@@ -118,8 +119,49 @@ export function tipoVero(poke, id) {
   try { b.singleEvent('ModifyType', m, null, poke, foe, m, m); b.runEvent('ModifyType', poke, foe, m, m); } catch (e) { console.warn(e); return Dex.moves.get(id).type; }
   return m.type;
 }
-/** Quello che serve sapere del proprio Pokémon per i suggerimenti: tipo reale delle mosse e se colpisce gli Spettro. */
-export const miei = side => { const p = side.active[0]; return p && { tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), spettri: p.hasAbility(['scrappy', 'mindseye']) }; };
+const PREC_METEO = ['thunder', 'hurricane', 'blizzard', 'bleakwindstorm', 'wildboltstorm', 'sandsearstorm'];
+/** Precisione della mossa in questo momento: conta meteo, gravità, statistiche modificate, abilità e strumento propri.
+ *  Abilità e strumento dell'avversario non contano, per non svelarli. true = non può sbagliare. */
+export function precisioneVera(poke, id) {
+  const b = poke.battle, foe = poke.side.foe.active[0], m = b.dex.getActiveMove(id);
+  if (!foe || m.accuracy === true || id === 'toxic' && poke.hasType('Poison')) return true;
+  const { ability, item } = foe, bacca = poke.volatiles.micleberry;      // la Baccamicle si consumerebbe solo a guardarla
+  foe.ability = foe.item = ''; if (bacca) delete poke.volatiles.micleberry;
+  try {
+    let a = m.accuracy;
+    if (m.ohko) { if (foe.level > poke.level) return 0; a = (m.ohko === 'Ice' && !poke.hasType('Ice') ? 20 : 30) + poke.level - foe.level; }
+    else {
+      if (PREC_METEO.includes(id)) { b.singleEvent('ModifyMove', m, null, poke, foe, m, m); a = m.accuracy; }
+      a = b.runEvent('ModifyAccuracy', foe, poke, m, a);
+      if (a !== true) {
+        const lim = v => Math.max(-6, Math.min(6, v)), st = p => b.runEvent('ModifyBoost', p, null, null, { ...p.boosts });
+        let g = lim(st(poke).accuracy); if (!m.ignoreEvasion && !poke.hasAbility(['keeneye', 'mindseye', 'illuminate', 'unaware'])) g = lim(g - st(foe).evasion);
+        a = Math.floor(g > 0 ? a * (3 + g) / 3 : g < 0 ? a * 3 / (3 - g) : a);
+        if (bacca) a = Math.floor(a * 1.2);
+      }
+    }
+    a = b.runEvent('Accuracy', foe, poke, m, a);
+    return a === true ? true : Math.min(100, a);
+  } catch (e) { console.warn(e); return m.accuracy; }
+  finally { foe.ability = ability; foe.item = item; if (bacca) poke.volatiles.micleberry = bacca; }
+}
+const EFFETTI = { brn: 'scottatura', par: 'paralisi', frz: 'congelamento', psn: 'veleno', tox: 'veleno grave', slp: 'sonno', flinch: 'tentenna', confusion: 'confusione' };
+const EFFETTI_FISSI = { triattack: [[20, 'stato a caso']], direclaw: [[50, 'stato a caso']], ficklebeam: [[30, 'potenza doppia']] };
+const testoStat = b => { const k = Object.keys(b), v = b[k[0]]; return `${k.length > 4 ? 'tutte' : k.map(x => STAT_BREVI[x]).join(' e ')} ${v > 0 ? '+' : '−'}${Math.abs(v)}`; };
+/** Effetti aggiuntivi di una mossa: [percentuale, testo]. Con Leggiadro raddoppiano, con Forzabruta spariscono. */
+export function effettiMossa(id, abil = '') {
+  const m = Dex.moves.get(id), k = abil === 'serenegrace' ? 2 : 1, out = (EFFETTI_FISSI[m.id] || []).map(([c, t]) => [m.secondaries ? c * k : c, t]);
+  if (abil === 'sheerforce' && m.secondaries) return [];
+  for (const s of m.secondaries || []) {
+    const t = EFFETTI[s.status || s.volatileStatus] || (s.boosts || s.self?.boosts ? testoStat(s.boosts || s.self.boosts) : '');
+    if (t && s.chance) out.push([Math.min(100, s.chance * k), t]);
+  }
+  if (m.self?.chance && m.self.boosts) out.push([Math.min(100, m.self.chance * k), testoStat(m.self.boosts)]);
+  return out;
+}
+export const testoEffetti = l => l.map(([c, t]) => `${c}% ${t}`);
+/** Quello che serve sapere del proprio Pokémon per i pulsanti delle mosse: tipo, precisione ed effetti reali, e se colpisce gli Spettro. */
+export const miei = side => { const p = side.active[0]; return p && { tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), prec: Object.fromEntries(p.moves.map(id => [id, precisioneVera(p, id)])), effetti: Object.fromEntries(p.moves.map(id => [id, effettiMossa(id, p.ignoringAbility() ? '' : p.ability)])), spettri: p.hasAbility(['scrappy', 'mindseye']) }; };
 const dannoFisso = m => !!(m.damage || m.damageCallback || m.ohko);      // conta solo l'immunità, non la debolezza
 /** Efficacia di una mossa precisa. tipo: quello reale; spettri: Normale e Lotta colpiscono anche gli Spettro. */
 export function efficaciaMossa(m, bersaglio, tipo = m.type, spettri = false) {
@@ -288,6 +330,12 @@ export function apriLotta(info) {
     // potenziamenti disponibili in questo turno: se ne può usare uno alla volta
     const POT = [['mega', a.canMegaEvo, 'Megaevoluzione'], ['zmove', a.canZMove, 'Mossa Z'], ['dynamax', a.canDynamax, 'Dynamax'], ['terastallize', a.canTerastallize, `Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})`]].filter(x => x[1]);
     let pot = '';
+    // precisione di adesso, colorata se è diversa da quella normale; le mosse su di sé non ce l'hanno
+    const prec = (id, potenziata) => {
+      const base = Dex.moves.get(id).accuracy, ora = potenziata ? true : mio?.prec?.[id] ?? base;
+      if (ora === true) return Dex.moves.get(id).category === 'Status' && base === true ? '' : '<span>Prec —</span>';
+      return `<span${ora < base ? ' class="meno"' : ora > base ? ' class="piu"' : ''}>Prec ${ora}</span>`;
+    };
     const menu = () => {
       const max = a.maxMoves && (pot === 'dynamax' || !a.canDynamax) ? a.maxMoves.maxMoves : null;
       box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => {
@@ -295,7 +343,7 @@ export function apriLotta(info) {
         if (z) { nome = z.move.startsWith('Z-') ? 'Z ' + nome : nMossa(z.move); if (base.category !== 'Status') forza = Dex.moves.get(z.move).basePower > 1 ? Dex.moves.get(z.move).basePower : base.zMove?.basePower || forza; }
         if (max?.[i]) { mv = Dex.moves.get(max[i].move); nome = nMossa(mv.id); if (base.category !== 'Status') { forza = base.maxMove?.basePower || forza; tipo = mv.type; } }
         const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(z || max?.[i] ? { ...mv, category: base.category, damage: 0, damageCallback: 0, ohko: 0, id: '' } : base, nemico, z ? suoTipo : tipo, mio?.spettri), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</small></span>${ef && ef !== 'normale' ? `<em class="${ef === 'superefficace' ? 'su' : 'giu'}">${ef}</em>` : ''}</button>`; }).join('')}</div>
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span></small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff">${t}</small>`).join('')}</span>${ef && ef !== 'normale' ? `<em class="${ef === 'superefficace' ? 'su' : 'giu'}">${ef}</em>` : ''}</button>`; }).join('')}</div>
         <div class="riga azioni">
           <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo) ? 'disabled' : ''}>Cambia Pokémon</button>
           ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
