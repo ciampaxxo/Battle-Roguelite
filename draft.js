@@ -1,7 +1,7 @@
 // Modalità Draft: si costruisce la squadra a turni (Pokémon, abilità, mosse, EV e IV, nature, strumenti), poi si lotta.
 // Abilità e mosse sono casuali e qualsiasi Pokémon può averle. Tre sfide: contro il computer, scalata, amico online.
 import { Battle, Dex } from './engine/showdown.js';
-import { TIPI, miei, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, iconaPoke, cartaPoke, cartaMossa, statHTML, tipoIco, TOCCO, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa } from './comune.js';
+import { TIPI, MOSSE_INUTILI, miei, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, iconaPoke, cartaPoke, cartaMossa, statHTML, tipoIco, TOCCO, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa } from './comune.js';
 import { strumentiUtili } from './strumenti.js';
 import { nuovoCodice, apriStanza, entraStanza } from './rete.js';
 
@@ -41,7 +41,6 @@ const creaPiano = (n, R) => mischia([...(R.leg ? ['leggendario'] : []), ...(R.fo
 const ABIL_INUTILI = new Set('noability asoneglastrier asonespectrier battlebond commander disguise embodyaspectcornerstone embodyaspecthearthflame embodyaspectteal embodyaspectwellspring flowergift forecast gulpmissile hungerswitch iceface multitype powerconstruct rkssystem schooling shieldsdown stancechange terashift terashell teraformzero zenmode zerotohero ballfetch battery costar curiousmedicine flowerveil friendguard healer honeygather hospitality minus plus powerofalchemy powerspot receiver runaway symbiosis telepathy'.split(' '));
 const ABILITA = Dex.abilities.all().filter(a => a.exists && !a.isNonstandard && !ABIL_INUTILI.has(a.id)).map(a => a.id);
 // fuori solo le mosse per le lotte doppie (comprese quelle che nelle singole aiuterebbero l'avversario) e quelle che falliscono se non le usa la loro specie
-const MOSSE_INUTILI = new Set('struggle helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard revivalblessing darkvoid aurawheel hyperspacefury teleport celebrate holdhands happyhour splash stockpile spitup swallow magneticflux healpulse floralhealing decorate'.split(' '));
 const MOSSE = Dex.moves.all().filter(m => m.exists && !m.isNonstandard && !m.isZ && !m.isMax && !MOSSE_INUTILI.has(m.id)).map(m => m.id);
 
 function distribuzione() {      // EV: 510 punti a multipli di 10, da 0 a 250 per statistica; IV casuali

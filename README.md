@@ -3,7 +3,9 @@
 Roguelite a mappe ispirato alla struttura di [Pokelike](https://pokelike.xyz/), con le lotte simulate dal motore di [Pokémon Showdown](https://github.com/smogon/pokemon-showdown).
 
 - **10 mappe a rami, sempre diverse:** otto chiuse da un capopalestra, che dà una medaglia, una con i quattro Superquattro e una con la Campionessa. A ogni scalata cambiano forma dei percorsi, ambienti, capipalestra e tipi.
-- **Stadi base:** si parte con un solo Pokémon non evoluto. Salendo di livello i Pokémon si evolvono e le loro mosse si potenziano; lo stesso vale per selvatici e allenatori (`linee.js`, `FORZA`, `GRADI`).
+- **Stadi base:** si parte con un solo Pokémon non evoluto. Salendo di livello i Pokémon si evolvono; lo stesso vale per selvatici e allenatori (`linee.js`, `FORZA`).
+- **Mosse per livello:** ogni specie impara le mosse ai livelli di nona generazione e il giocatore decide quale dimenticare. Il disco raro sulla mappa insegna mosse che il Pokémon non potrebbe mai imparare.
+- **Abilità:** tra gli strumenti compaiono la Capsula Abilità (l'altra abilità normale) e il Cerotto Abilità (quella nascosta).
 - **Mappa della Campionessa:** due vie che non si incrociano. A sinistra un tesoro, un allenamento e il Rivale, poi niente cure fino alla Campionessa; a destra tre ricompense normali e nessuna lotta.
 - **Nodi:** Pokémon selvatico, allenatore, allenatore esperto, zona di cattura, insegnante di mosse, strumenti, scambio, evento, Pokémon leggendario, Centro Pokémon. Si sceglie toccando l'icona sulla mappa; toccando gli altri nodi si legge che cosa sono.
 - **Pokédex e compagni:** il Pokédex ricorda i Pokémon visti e catturati in tutte le scalate. A ogni medaglia si conserva lo stadio base di tutta la squadra, e la scalata dopo può iniziare con uno di loro. I leggendari si conservano solo vincendo.
@@ -25,7 +27,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 
 - `index.html`, `stile.css`: pagina e grafica.
 - `engine/showdown.js`: il simulatore di Pokémon Showdown compilato per il browser (licenza MIT, vedi `engine/LICENSE`). Contiene anche il generatore di set delle Random Battle e i testi italiani di mosse, strumenti e abilità.
-- `engine/mosse.json`: mosse imparabili in Gen 9 per ogni specie, usate dall'Insegnante di mosse.
+- `engine/mosse.json` e `engine/livelli.json`: per ogni specie, tutte le mosse imparabili in nona generazione e i livelli a cui le impara (0 = evolvendosi).
 - `avvio.js`: pagina iniziale con la scelta della modalità.
 - `gioco.js`: modalità Scalata (roguelite).
 - `linee.js`: stadi base, evoluzioni e livelli a cui avvengono.

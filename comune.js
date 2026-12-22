@@ -18,6 +18,8 @@ export const STRUMENTI_FORTI = ['Life Orb', 'Choice Scarf', 'Choice Band', 'Choi
 export const STRUMENTI = STRUMENTI_BASE.concat(STRUMENTI_FORTI);
 export const STRUMENTI_TIPO = { Normal: 'Silk Scarf', Fire: 'Charcoal', Water: 'Mystic Water', Electric: 'Magnet', Grass: 'Miracle Seed', Ice: 'Never-Melt Ice', Fighting: 'Black Belt', Poison: 'Poison Barb', Ground: 'Soft Sand', Flying: 'Sharp Beak', Psychic: 'Twisted Spoon', Bug: 'Silver Powder', Rock: 'Hard Stone', Ghost: 'Spell Tag', Dragon: 'Dragon Fang', Dark: 'Black Glasses', Steel: 'Metal Coat', Fairy: 'Fairy Feather' };
 // mosse di stato che vale la pena insegnare
+// mosse senza effetto, o a favore dell'avversario, nelle lotte singole
+export const MOSSE_INUTILI = new Set('struggle helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard revivalblessing darkvoid aurawheel hyperspacefury teleport celebrate holdhands happyhour splash stockpile spitup swallow magneticflux healpulse floralhealing decorate'.split(' '));
 export const STATO_UTILI = ['swordsdance', 'nastyplot', 'calmmind', 'dragondance', 'bulkup', 'quiverdance', 'shellsmash', 'irondefense', 'agility', 'coil', 'curse', 'recover', 'roost', 'slackoff', 'softboiled', 'moonlight', 'synthesis', 'morningsun', 'shoreup', 'wish', 'willowisp', 'thunderwave', 'toxic', 'spore', 'sleeppowder', 'hypnosis', 'yawn', 'leechseed', 'protect', 'substitute', 'reflect', 'lightscreen', 'stealthrock', 'spikes', 'toxicspikes', 'taunt', 'encore', 'trickroom', 'tailwind', 'bellydrum', 'growth', 'workup', 'honeclaws', 'rockpolish', 'tidyup', 'victorydance', 'filletaway'];
 export const NOMI_ALLEN = ['Fabio', 'Giulia', 'Marta', 'Luca', 'Sara', 'Davide', 'Irene', 'Paolo', 'Elena', 'Nico', 'Chiara', 'Tommaso', 'Alice', 'Marco', 'Bianca', 'Rocco', 'Vera', 'Dario'];
 export const NATURE = { Hardy: 'Ardita', Lonely: 'Schiva', Brave: 'Audace', Adamant: 'Decisa', Naughty: 'Birbona', Bold: 'Sicura', Docile: 'Docile', Relaxed: 'Placida', Impish: 'Scaltra', Lax: 'Fiacca', Timid: 'Timida', Hasty: 'Lesta', Serious: 'Seria', Jolly: 'Allegra', Naive: 'Ingenua', Modest: 'Modesta', Mild: 'Mite', Quiet: 'Quieta', Bashful: 'Ritrosa', Rash: 'Ardente', Calm: 'Calma', Gentle: 'Gentile', Sassy: 'Vivace', Careful: 'Cauta', Quirky: 'Furba' };
@@ -38,12 +40,17 @@ export const tipoHTML = t => `<span class="tipo" style="--t:${coloreTipo(t)}">${
 // nomi italiani dai testi di Showdown, descrizioni italiane da PokeAPI (engine/testi.json)
 export const TXT_IT = Dex.loadTextData('it'), TXT_EN = Dex.loadTextData();
 export const nMossa = x => TXT_IT.Moves[toID(x)]?.name || Dex.moves.get(x).name;
-export const nStrum = x => x ? TXT_IT.Items[toID(x)]?.name || Dex.items.get(x).name : '';
+/** Strumenti che non si tengono: si usano subito per cambiare abilità. */
+export const PER_ABILITA = {
+  'Ability Capsule': ['Capsula Abilità', 'ability-capsule', 'Il Pokémon passa all\'altra abilità normale della sua specie.'],
+  'Ability Patch': ['Cerotto Abilità', 'ability-patch', 'Il Pokémon ottiene la sua abilità nascosta. Se ce l\'ha già, torna a quella normale.'],
+};
+export const nStrum = x => PER_ABILITA[x]?.[0] || (x ? TXT_IT.Items[toID(x)]?.name || Dex.items.get(x).name : '');
 export const nAbil = x => TXT_IT.Abilities[toID(x)]?.name || Dex.abilities.get(x).name;
 let TESTI = { m: {}, a: {}, i: {} };
 fetch('engine/testi.json').then(r => r.json()).then(t => { TESTI = t; }).catch(() => {});
 export const dMossa = x => TESTI.m[toID(x)] || TXT_IT.Moves[toID(x)]?.shortDesc || TXT_EN.Moves[toID(x)]?.shortDesc || '';
-export const dStrum = x => TESTI.i[toID(x)] || (Dex.items.get(x).zMoveType ? `Permette di usare una mossa Z di tipo ${TIPI[Dex.items.get(x).zMoveType][0]}.` : '') || TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
+export const dStrum = x => PER_ABILITA[x]?.[2] || TESTI.i[toID(x)] || (Dex.items.get(x).zMoveType ? `Permette di usare una mossa Z di tipo ${TIPI[Dex.items.get(x).zMoveType][0]}.` : '') || TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
 export const dAbil = x => TESTI.a[toID(x)] || TXT_IT.Abilities[toID(x)]?.shortDesc || TXT_EN.Abilities[toID(x)]?.shortDesc || '';
 export const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
 
@@ -59,7 +66,7 @@ export function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 4
   return `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
 }
 export const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
-export const iconaStrum = item => item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
+export const iconaStrum = item => PER_ABILITA[item] ? png(PER_ABILITA[item][1]) : item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
 export const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;
 export const volto = n => `<img class="allen" src="img/volti/${n}.png" alt="">`;      // solo il viso, per i nodi della mappa
 export const ritratto = n => `<img class="allen" src="img/sprites/trainers/${n}.png" alt="">`;

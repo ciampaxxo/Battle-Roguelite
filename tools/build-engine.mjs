@@ -109,5 +109,26 @@ console.log('ok', (fs.statSync(path.join(out, 'showdown.js')).size / 1e6).toFixe
     res[id] = [...mosse].sort();
   }
   fs.writeFileSync(path.join(out, 'mosse.json'), JSON.stringify(res));
+  // Mosse per livello, in engine/livelli.json: [livello, mossa], 0 = le impara evolvendosi. Se una mossa risulta al livello 1
+  // ma lo stadio precedente la impara più avanti vale quel livello, così anche chi si evolve con una pietra continua a imparare.
+  const livelli = {}, proprie = id => {
+    const s = Dex.species.get(id);
+    for (const sid of [s.id, s.changesFrom && Dex.species.get(s.changesFrom).id, Dex.species.get(s.baseSpecies).id].filter(Boolean)) {
+      const o = new Map();
+      for (const [m, src] of Object.entries(Learnsets[sid]?.learnset || {})) for (const x of src) {
+        const l = /^9L(\d+)/.exec(x)?.[1]; if (l && !Dex.moves.get(m).isNonstandard) o.set(m, Math.max(+l, o.get(m) ?? 0));
+      }
+      if (o.size) return o;
+    }
+    return new Map();
+  };
+  const conStadi = id => {
+    const s = Dex.species.get(id), mie = proprie(id); if (!s.prevo) return mie;
+    const prima = conStadi(s.prevo), out = new Map(prima);
+    for (const [m, l] of mie) out.set(m, l > 1 ? l : prima.get(m) ?? 0);
+    return out;
+  };
+  for (const id of Object.keys(res)) livelli[id] = [...conStadi(id)].map(([m, l]) => [l, m]).sort((a, b) => a[0] - b[0]);
+  fs.writeFileSync(path.join(out, 'livelli.json'), JSON.stringify(livelli));
   console.log('mosse.json', (fs.statSync(path.join(out, 'mosse.json')).size / 1e3).toFixed(0), 'kB');
 }
