@@ -26,7 +26,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `engine/mosse.json`: mosse imparabili in Gen 9 per ogni specie, usate dall'Insegnante di mosse.
 - `avvio.js`: pagina iniziale con la scelta della modalità.
 - `gioco.js`: modalità Scalata (roguelite).
-- `draft.js`: modalità Draft. Si scelgono a turni 6 Pokémon, poi abilità, 4 mosse, EV e IV, nature e strumenti; abilità e mosse sono casuali per qualsiasi Pokémon. Contro il computer (al meglio di 3), in scalata (10 avversari, 2 vite) o con un amico online. I valori da regolare (`FASI`, `AVVERSARI`, `VITE`) sono in alto nel file.
+- `draft.js`: modalità Draft. Regole di Pokedraft (Fierik): ogni scelta è una su tre proposte a caso. A turni 6 Pokémon, poi abilità, 4 mosse, EV e IV, nature e strumenti; abilità e mosse sono casuali per qualsiasi Pokémon. Contro il computer (al meglio di 3), in scalata (10 avversari, 2 vite) o con un amico online. I valori da regolare (`FASI`, `AVVERSARI`, `VITE`) sono in alto nel file.
 - `rete.js`: collegamento diretto tra due browser (WebRTC); il servizio pubblico PeerJS serve solo a farli incontrare.
 - `comune.js`: dati, grafica, IA e schermata di lotta usati dalle due modalità.
 - `campo.js`: collega la lotta alla scena animata e traduce i testi.

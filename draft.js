@@ -1,14 +1,14 @@
 // Modalità Draft: si costruisce la squadra a turni (Pokémon, abilità, mosse, EV e IV, nature, strumenti), poi si lotta.
 // Abilità e mosse sono casuali e qualsiasi Pokémon può averle. Tre sfide: contro il computer, scalata, amico online.
 import { Battle, Dex } from './engine/showdown.js';
-import { $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, miniatura, iconaPoke, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa } from './comune.js';
+import { TIPI, leggendario, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, miniatura, iconaPoke, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa } from './comune.js';
 import { nuovoCodice, apriStanza, entraStanza } from './rete.js';
 
 const LIVELLO = 100, IN_SQUADRA = 6;
 const FASI = [
-  { id: 'pokemon', nome: 'Pokémon', titolo: 'Scegli un Pokémon', n: 4 },
+  { id: 'pokemon', nome: 'Pokémon', titolo: 'Scegli un Pokémon', n: 3 },
   { id: 'abilita', nome: 'Abilità', titolo: 'Scegli l\'abilità', n: 3 },
-  { id: 'mosse', nome: 'Mosse', titolo: 'Scegli 4 mosse', n: 8 },
+  { id: 'mosse', nome: 'Mosse', titolo: 'Scegli una mossa', n: 3 },
   { id: 'ev', nome: 'EV e IV', titolo: 'Scegli EV e IV', n: 3 },
   { id: 'natura', nome: 'Natura', titolo: 'Scegli la natura', n: 3 },
   { id: 'strumento', nome: 'Strumento', titolo: 'Scegli lo strumento', n: 3 },
@@ -18,48 +18,45 @@ const AVVERSARI = [[3, 0], [3, .2], [4, .2], [4, .4], [5, .4], [5, .6], [6, .6],
 const VITE = 2;
 const STATS = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
 
-// ---------- cosa può uscire ----------
-const SPECIE = POOL.filter(id => !Dex.species.get(id).tags.includes('Restricted Legendary') && id !== 'ditto');
+// ---------- cosa può uscire (regole di Pokedraft: sempre tre proposte a caso, senza ripetizioni nella squadra) ----------
+const SPECIE = POOL.filter(id => { const s = Dex.species.get(id); return bst(s) > 400 && !leggendario(s); });
 // fuori solo le abilità legate a una specie o senza effetto nelle lotte singole
 const ABIL_INUTILI = new Set('noability asoneglastrier asonespectrier battlebond commander disguise embodyaspectcornerstone embodyaspecthearthflame embodyaspectteal embodyaspectwellspring flowergift forecast gulpmissile hungerswitch iceface multitype powerconstruct rkssystem schooling shieldsdown stancechange terashift terashell teraformzero zenmode zerotohero ballfetch battery costar curiousmedicine flowerveil friendguard healer honeygather hospitality minus plus powerofalchemy powerspot receiver runaway symbiosis telepathy'.split(' '));
 const ABILITA = Dex.abilities.all().filter(a => a.exists && !a.isNonstandard && !ABIL_INUTILI.has(a.id)).map(a => a.id);
 // fuori solo le mosse per le lotte doppie e quelle che falliscono se non le usa la loro specie
-const MOSSE_INUTILI = new Set('struggle helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard revivalblessing darkvoid aurawheel hyperspacefury teleport celebrate holdhands happyhour splash'.split(' '));
+const MOSSE_INUTILI = new Set('struggle helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard revivalblessing darkvoid aurawheel hyperspacefury teleport celebrate holdhands happyhour splash stockpile spitup swallow'.split(' '));
 const MOSSE = Dex.moves.all().filter(m => m.exists && !m.isNonstandard && !m.isZ && !m.isMax && !MOSSE_INUTILI.has(m.id)).map(m => m.id);
-const OGGETTI = [...new Set([...STRUMENTI, ...Object.values(STRUMENTI_TIPO), 'Black Sludge', 'Bright Powder', 'Clear Amulet', 'Covert Cloak', 'Eject Button', 'Red Card', 'Air Balloon', 'Flame Orb', 'Toxic Orb', 'Light Clay', 'Loaded Dice', 'Metronome', 'Punching Glove', 'Power Herb', 'Razor Claw', 'Throat Spray', 'White Herb', 'Wide Lens', 'King\'s Rock', 'Blunder Policy', 'Big Root', 'Eject Pack'])].filter(i => Dex.items.get(i).exists && !Dex.items.get(i).isNonstandard);
+const OGGETTI = [...new Set([...STRUMENTI, ...Object.values(STRUMENTI_TIPO), 'Black Sludge', 'Bright Powder', 'Clear Amulet', 'Covert Cloak', 'Eject Button', 'Red Card', 'Air Balloon', 'Flame Orb', 'Toxic Orb', 'Light Clay', 'Loaded Dice', 'Metronome', 'Punching Glove', 'Power Herb', 'Razor Claw', 'Throat Spray', 'White Herb', 'Wide Lens', 'King\'s Rock', 'Blunder Policy', 'Big Root', 'Eject Pack', 'Oran Berry', 'Cheri Berry', 'Chesto Berry', 'Pecha Berry', 'Rawst Berry', 'Aspear Berry', 'Persim Berry', 'Liechi Berry', 'Ganlon Berry', 'Salac Berry', 'Petaya Berry', 'Apicot Berry'])].filter(i => Dex.items.get(i).exists && !Dex.items.get(i).isNonstandard);
 
-function distribuzione() {      // EV: 508 punti divisi tra 2-4 statistiche; IV casuali
+function distribuzione() {      // EV: 510 punti a multipli di 10, da 0 a 250 per statistica; IV casuali
   const ev = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, iv = {};
-  let resto = 508; const tetto = pesca([252, 252, 200, 160]);
-  for (const [k] of mischia(STATS)) { const v = Math.min(resto, tetto); ev[k] = v - v % 4; resto -= ev[k]; }
+  let resto = 51;
+  while (resto) for (const [k] of mischia(STATS)) { const v = Math.min(resto, rnd(26 - ev[k] / 10)); ev[k] += v * 10; resto -= v; }
   for (const [k] of STATS) iv[k] = Math.max(rnd(32), rnd(32));
   return { ev, iv };
 }
-function creaOfferta(fase, squadra, i, tutte, fascia) {
+function creaOfferta(fase, squadra, i, tutte) {
   const n = FASI.find(f => f.id === fase).n;
   if (fase === 'pokemon') {
-    // le due offerte dello stesso giro hanno Pokémon di forza simile
     const presi = new Set(tutte.flat().map(m => Dex.species.get(m.specie).baseSpecies)), out = [];
-    const cand = mischia(SPECIE).sort((a, b) => Math.max(25, Math.abs(bst(Dex.species.get(a)) - fascia)) - Math.max(25, Math.abs(bst(Dex.species.get(b)) - fascia)));
-    for (const id of cand) { const b = Dex.species.get(id).baseSpecies; if (!presi.has(b)) { presi.add(b); out.push(id); } if (out.length >= n) break; }
+    for (const id of mischia(SPECIE)) { const b = Dex.species.get(id).baseSpecies; if (!presi.has(b)) { presi.add(b); out.push(id); } if (out.length >= n) break; }
     return out;
   }
   if (fase === 'abilita') return mischia(ABILITA.filter(a => a !== squadra[i].abil)).slice(0, n);
-  if (fase === 'mosse') return mischia(MOSSE).slice(0, n);
+  if (fase === 'mosse') return mischia(MOSSE.filter(x => !squadra.some(m => m.mosse?.includes(x)))).slice(0, n);
   if (fase === 'ev') return [...Array(n)].map(distribuzione);
   if (fase === 'natura') return mischia(Object.keys(NATURE).filter(x => x !== squadra[i].natura)).slice(0, n);
   return mischia(OGGETTI.filter(o => !squadra.some(m => m.strum === o))).slice(0, n);
 }
-function applica(fase, squadra, i, offerta, v) {
+function applica(fase, squadra, i, offerta, v, posto) {      // posto: mossa da sostituire
   if (fase === 'pokemon') { if (squadra[i]) squadra[i].specie = offerta[v]; else squadra[i] = { specie: offerta[v] }; }
   if (fase === 'abilita') squadra[i].abil = offerta[v];
-  if (fase === 'mosse') squadra[i].mosse = v.map(x => offerta[x]);
+  if (fase === 'mosse') { const l = squadra[i].mosse ||= []; l[posto ?? l.length] = offerta[v]; }
   if (fase === 'ev') Object.assign(squadra[i], offerta[v]);
   if (fase === 'natura') squadra[i].natura = offerta[v];
   if (fase === 'strumento') squadra[i].strum = offerta[v];
 }
 const intero = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-const valida = (fase, offerta, v) => fase === 'mosse' ? Array.isArray(v) && v.length === 4 && new Set(v).size === 4 && v.every(x => intero(x, offerta.length)) : intero(v, offerta.length);
 function statistiche(m, extra = {}) {
   const x = { ...m, ...extra }, base = Dex.species.get(x.specie).baseStats, nat = x.natura ? Dex.natures.get(x.natura) : {}, out = {};
   for (const [k] of STATS) {
@@ -85,14 +82,9 @@ function valoreAttacco(m, sp) {
 function sceltaBot(fase, m, offerta, bravura) {
   const caso = Math.random() > bravura;
   if (fase === 'mosse') {
-    if (caso) { const att = mischia(offerta.map((_, i) => i)).sort((a, b) => (Dex.moves.get(offerta[a]).category === 'Status') - (Dex.moves.get(offerta[b]).category === 'Status')); return [...att.slice(0, 2), ...mischia(att.slice(2)).slice(0, 2)]; }
-    const sp = Dex.species.get(m.specie), presi = [], tipi = new Set();
-    while (presi.length < 4) {
-      const val = i => { const mv = Dex.moves.get(offerta[i]); return mv.category === 'Status' ? (STATO_UTILI.includes(mv.id) && presi.length === 3 ? 90 : 5) : valoreAttacco(offerta[i], sp) * (tipi.has(mv.type) ? .6 : 1); };
-      const i = offerta.map((_, i) => i).filter(i => !presi.includes(i)).sort((a, b) => val(b) - val(a))[0];
-      presi.push(i); tipi.add(Dex.moves.get(offerta[i]).type);
-    }
-    return presi;
+    const sp = Dex.species.get(m.specie), note = (m.mosse || []).map(x => Dex.moves.get(x)), haStato = note.some(x => x.category === 'Status');
+    const val = x => { const mv = Dex.moves.get(x); if (caso) return Math.random() + (mv.category === 'Status' ? 0 : .5); return mv.category === 'Status' ? (STATO_UTILI.includes(mv.id) && !haStato ? 85 : 5) : valoreAttacco(x, sp) * (note.some(y => y.type === mv.type) ? .6 : 1); };
+    return offerta.map((x, i) => [val(x), i]).sort((a, b) => b[0] - a[0])[0][1];
   }
   if (caso) return rnd(offerta.length);
   const fis = m?.mosse ? m.mosse.reduce((t, x) => t + (Dex.moves.get(x).category === 'Physical' ? 1 : Dex.moves.get(x).category === 'Special' ? -1 : 0), 0) >= 0 : m && Dex.species.get(m.specie).baseStats.atk >= Dex.species.get(m.specie).baseStats.spa;
@@ -114,10 +106,9 @@ function sceltaBot(fase, m, offerta, bravura) {
 }
 function squadraBot(quanti, bravura, contro = []) {
   const sq = [];
-  for (const f of FASI) for (let i = 0; i < quanti; i++) { const o = creaOfferta(f.id, sq, i, [sq, contro], fasciaCasuale()); applica(f.id, sq, i, o, sceltaBot(f.id, sq[i], o, bravura)); }
+  for (const f of FASI) for (let i = 0; i < quanti; i++) for (let j = 0; j < (f.id === 'mosse' ? 4 : 1); j++) { const o = creaOfferta(f.id, sq, i, [sq, contro]); applica(f.id, sq, i, o, sceltaBot(f.id, sq[i], o, bravura)); }
   return sq;
 }
-const fasciaCasuale = () => bst(Dex.species.get(pesca(SPECIE)));
 // come l'IA della Scalata, ma cambia Pokémon quando non può fare danni
 function sceltaBotLotta(battle) {
   const req = battle.p2.activeRequest, me = battle.p2.active[0], foe = battle.p1.active[0], a = req.active?.[0];
@@ -132,7 +123,7 @@ function sceltaBotLotta(battle) {
 }
 
 // ---------- salvataggi ----------
-const CHIAVE = 'draft-partita', CHIAVE_META = 'draft-meta';
+const CHIAVE = 'draft2-partita', CHIAVE_META = 'draft-meta';
 const meta = Object.assign({ nome: '', record: 0, vette: 0, vinte: 0, perse: 0 }, JSON.parse(localStorage.getItem(CHIAVE_META) || '{}'));
 const salvaMeta = () => localStorage.setItem(CHIAVE_META, JSON.stringify(meta));
 const leggi = () => JSON.parse(localStorage.getItem(CHIAVE) || 'null');
@@ -156,7 +147,7 @@ function cartaOpzione(fase, o, i, m) {
   const a = `data-o="${i}"`;
   if (fase === 'pokemon') return scheda({ specie: o }, '', a);
   if (fase === 'abilita') return `<div class="card click" ${a}><div class="nome">${esc(nAbil(o))}</div><div class="mu">${esc(dAbil(o))}</div></div>`;
-  if (fase === 'mosse') { const mv = Dex.moves.get(o); return `<div class="card click" ${a}><div class="nome">${esc(nMossa(o))}</div><div>${tipoHTML(mv.type)} ${catTesto(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}</div><div class="mu">${esc(dMossa(o))}</div></div>`; }
+  if (fase === 'mosse') { const mv = Dex.moves.get(o); return `<div class="card click mossa" style="--t:${(TIPI[mv.type] || [])[1] || '#777'}" ${a}><div class="nome">${esc(nMossa(o))}</div><div>${tipoHTML(mv.type)} ${catTesto(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}</div><div class="mu">${esc(dMossa(o))}</div></div>`; }
   if (fase === 'ev') return `<div class="card click" ${a}><div class="nome">EV: ${STATS.filter(([k]) => o.ev[k]).map(([k, n]) => `${o.ev[k]} ${n}`).join(', ')}</div><div class="mu">IV: ${STATS.map(([k, n]) => `${o.iv[k]} ${n}`).join(', ')}</div>${rigaStat(statistiche(m, o))}</div>`;
   if (fase === 'natura') return `<div class="card click" ${a}><div class="nome">${NATURE[o]}</div><div class="mu">${naturaTesto(o)}</div>${rigaStat(statistiche(m, { natura: o }))}</div>`;
   return `<div class="card click" ${a}><div class="riga">${iconaStrum(o)}<span class="nome">${esc(nStrum(o))}</span></div><div class="mu">${esc(dStrum(o))}</div></div>`;
@@ -165,31 +156,32 @@ function cartaOpzione(fase, o, i, m) {
 function mostraOfferta({ fase, offerta, m, attiva, dopo = '' }) {
   return new Promise(ok => {
     const box = document.createElement('div'); app.append(box);
-    box.innerHTML = `${m && fase !== 'pokemon' ? `<div class="sotto">${scheda(m)}</div>` : ''}<div class="griglia ${attiva ? '' : 'guarda'}">${offerta.map((o, i) => cartaOpzione(fase, o, i, m)).join('')}</div>${fase === 'mosse' && attiva ? '<p class="conferma"><button class="pri" id="okm" disabled>Scegli 4 mosse</button></p>' : ''}${dopo}`;
-    if (!attiva) return;
-    const carte = [...box.querySelectorAll('[data-o]')], prese = [];
-    carte.forEach((c, i) => c.addEventListener('click', () => {
-      if (fase !== 'mosse') return ok(i);
-      const j = prese.indexOf(i); if (j >= 0) prese.splice(j, 1); else if (prese.length < 4) prese.push(i); else return toast('Ne hai già scelte 4: toccane una per toglierla');
-      c.classList.toggle('sel', j < 0); const b = $('#okm'); b.disabled = prese.length < 4; b.textContent = prese.length < 4 ? `Scegli 4 mosse (${prese.length})` : 'Conferma le 4 mosse';
-    }));
-    $('#okm')?.addEventListener('click', () => ok(prese.slice()), { once: true });
+    box.innerHTML = `${m && fase !== 'pokemon' ? `<div class="sotto">${scheda(m)}</div>` : ''}<div class="griglia ${attiva ? '' : 'guarda'}">${offerta.map((o, i) => cartaOpzione(fase, o, i, m)).join('')}</div>${dopo}`;
+    if (attiva) box.querySelectorAll('[data-o]').forEach((c, i) => c.addEventListener('click', () => ok(i), { once: true }));
   });
+}
+// squadra nel formato di testo di Showdown (nomi inglesi), da importare altrove
+function testoSquadra(sq) {
+  const N = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' }, riga = (o, salta) => STATS.filter(([k]) => o[k] !== salta).map(([k]) => `${o[k]} ${N[k]}`).join(' / ');
+  return sq.map(aSet).map(x => `${x.species} @ ${x.item}\nAbility: ${x.ability}\nEVs: ${riga(x.evs, 0)}\n${x.nature} Nature\n${riga(x.ivs, 31) ? `IVs: ${riga(x.ivs, 31)}\n` : ''}${x.moves.map(y => '- ' + Dex.moves.get(y).name).join('\n')}`).join('\n\n') + '\n';
+}
+function esporta(sq) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([testoSquadra(sq)], { type: 'text/plain' })); a.download = 'squadra-draft.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 // ---------- draft a turni ----------
-// P.k = numero della scelta: ogni giro ognuno sceglie una volta, e chi comincia si alterna
+// P.k = numero del turno: ogni giro ognuno ha un turno, e chi comincia si alterna. Nel turno delle mosse si fanno 4 scelte di fila
 const nG = P => P.squadre.length;
 const totale = P => FASI.length * IN_SQUADRA * nG(P);
 const passo = P => { const n = nG(P), giro = Math.floor(P.k / n); return { fase: FASI[Math.floor(giro / IN_SQUADRA)], i: giro % IN_SQUADRA, chi: n === 1 ? 0 : (P.k + giro) % 2 }; };
 function preparaOfferta(P) {
   const { fase, i, chi } = passo(P);
-  if (fase.id === 'pokemon') P.fasce[i] ??= fasciaCasuale();
-  P.offerta ??= creaOfferta(fase.id, P.squadre[chi], i, P.squadre, P.fasce[i]);
+  P.offerta ??= creaOfferta(fase.id, P.squadre[chi], i, P.squadre);
 }
 function mostraDraft(P, io) {
   const { fase, i, chi } = passo(P), tocca = chi === io, altro = nG(P) > 1 ? 1 - io : null;
-  app.innerHTML = `${testata(tocca ? fase.titolo : `Sceglie ${esc(P.nomi[chi])}`, `${P.squadre[chi][i] ? esc(Dex.species.get(P.squadre[chi][i].specie).name) + ', ' : ''}${i + 1} di ${IN_SQUADRA}`, '<button id="esci">Menu</button>')}
+  app.innerHTML = `${testata(tocca ? fase.titolo : `Sceglie ${esc(P.nomi[chi])}`, `${P.squadre[chi][i] ? esc(Dex.species.get(P.squadre[chi][i].specie).name) + ', ' : ''}${fase.id === 'mosse' ? `mossa ${(P.squadre[chi][i].mosse || []).length + 1} di 4` : `${i + 1} di ${IN_SQUADRA}`}`, '<button id="esci">Menu</button>')}
     <ol class="fasi">${FASI.map(f => `<li class="${f === fase ? 'qui' : FASI.indexOf(f) < FASI.indexOf(fase) ? 'fatta' : ''}">${f.nome}</li>`).join('')}</ol>
     ${striscia('Tu', P.squadre[io], tocca ? i : -1)}${altro === null ? '' : striscia(P.nomi[altro], P.squadre[altro], tocca ? -1 : i)}
     <p class="mu ultima">${P.ultima && P.ultima.chi !== io ? `${esc(P.nomi[P.ultima.chi])} ha preso ${esc(P.ultima.testo)}.` : ''}</p>`;
@@ -200,7 +192,7 @@ function mostraDraft(P, io) {
 }
 function descrivi(fase, m, o, v) {
   const n = Dex.species.get(m.specie).name;
-  return { pokemon: () => n, abilita: () => `${nAbil(o[v])} per ${n}`, mosse: () => `${v.map(x => nMossa(o[x])).join(', ')} per ${n}`, ev: () => `EV e IV per ${n}`, natura: () => `la natura ${NATURE[o[v]]} per ${n}`, strumento: () => `${nStrum(o[v])} per ${n}` }[fase]();
+  return { pokemon: () => n, abilita: () => `${nAbil(o[v])} per ${n}`, mosse: () => `${m.mosse.map(nMossa).join(', ')} per ${n}`, ev: () => `EV e IV per ${n}`, natura: () => `la natura ${NATURE[o[v]]} per ${n}`, strumento: () => `${nStrum(o[v])} per ${n}` }[fase]();
 }
 async function faiDraft(P, rete) {
   while (P.k < totale(P)) {
@@ -209,9 +201,10 @@ async function faiDraft(P, rete) {
     rete?.invia({ t: 'draft', P });
     let v;
     if (chi === 0) v = await mostraDraft(P, 0);
-    else if (rete) { mostraDraft(P, 0); do v = (await rete.attendi('scelta')).v; while (!valida(fase.id, P.offerta, v)); }
+    else if (rete) { mostraDraft(P, 0); do v = (await rete.attendi('scelta')).v; while (!intero(v, P.offerta.length)); }
     else v = sceltaBot(fase.id, P.squadre[1][i], P.offerta, P.bravura);
     applica(fase.id, P.squadre[chi], i, P.offerta, v);
+    if (fase.id === 'mosse' && P.squadre[chi][i].mosse.length < 4) { P.offerta = null; continue; }      // ancora il suo turno
     P.ultima = { chi, testo: descrivi(fase.id, P.squadre[chi][i], P.offerta, v) };
     P.offerta = null; P.k++;
   }
@@ -226,7 +219,8 @@ async function scegliCapo(P, io, sotto, bottone = 'Lotta') {
     app.innerHTML = `${testata('Squadra pronta', sotto, '<button id="esci">Menu</button>')}
       ${altro ? striscia(nomeAltro, altro) : ''}<p>Tocca il Pokémon che vuoi mandare in campo per primo.</p>
       <div class="griglia">${P.squadre[io].map((m, i) => scheda(m, i === capo ? '<div class="primo">Primo in campo</div>' : '', `data-c="${i}"`)).join('')}</div>
-      <p class="conferma"><button class="pri" id="via">${bottone}</button></p>`;
+      <p class="conferma"><button class="pri" id="via">${bottone}</button> <button id="esporta">Esporta la squadra</button></p>`;
+    $('#esporta').addEventListener('click', () => esporta(P.squadre[io]));
     $('#esci').addEventListener('click', esciDraft);
     app.querySelectorAll('[data-c]')[capo].classList.add('sel');
     const e = await clic('[data-c]', '#via');
@@ -272,7 +266,7 @@ export function homeDraft() {
   const P = leggi();
   const dove = P && (P.k < totale(P) ? 'draft da finire' : P.modo === 'scalata' ? `avversario ${P.vinte + 1} di ${AVVERSARI.length}` : `${P.vittorie[0]} a ${P.vittorie[1]} contro ${P.nomi[1]}`);
   app.innerHTML = `${testata('Draft', 'Squadre mai viste, costruite un pezzo alla volta', `<div class="eroi">${['regirock', 'garchomp', 'slaking'].map(x => `<img src="${sprite(x)}" alt="">`).join('')}</div><button id="modi">Modalità</button>`)}
-    <p>Prima scegli 6 Pokémon, poi per ognuno abilità, 4 mosse, EV e IV, natura e strumento. Abilità e mosse sono del tutto casuali: qualsiasi Pokémon può averle. Tutti lottano al livello ${LIVELLO}, senza Teracristal.</p>
+    <p>A ogni scelta escono tre proposte a caso e ne tieni una. Prima 6 Pokémon, poi per ognuno abilità, 4 mosse, EV e IV, natura e strumento. Abilità e mosse sono del tutto casuali: qualsiasi Pokémon può averle. Tutti lottano al livello ${LIVELLO}, senza Teracristal.</p>
     ${P ? `<h2>Partita in corso</h2><div class="riga"><button class="pri" id="cont">Continua (${P.modo === 'scalata' ? 'scalata' : 'computer'}, ${esc(dove)})</button><button id="butta">Abbandona</button></div>` : ''}
     <h2>Nuova partita</h2>
     <div class="sfide">
@@ -284,7 +278,7 @@ export function homeDraft() {
   $('#cont')?.addEventListener('click', () => gioca(P));
   $('#butta')?.addEventListener('click', () => { if (confirm('Abbandonare la partita in corso?')) { cancella(); homeDraft(); } });
   const nuova = f => () => { if (!P || confirm('La partita in corso andrà persa. Ne inizi una nuova?')) gioca(f()); };
-  const base = modo => ({ modo, k: 0, fasce: [], offerta: null, ultima: null });
+  const base = modo => ({ modo, k: 0, offerta: null, ultima: null });
   $('#g-bot').addEventListener('click', nuova(() => ({ ...base('bot'), serie: 3, bravura: .8, squadre: [[], []], nomi: ['Tu', pesca(NOMI_ALLEN)], ritr: [null, pesca(CLASSI)], vittorie: [0, 0], sfondo: pesca(SFONDI) })));
   $('#g-scalata').addEventListener('click', nuova(() => ({ ...base('scalata'), squadre: [[]], nomi: ['Tu'], vinte: 0, vite: VITE })));
   $('#g-online').addEventListener('click', () => menuOnline());
@@ -352,27 +346,27 @@ async function scalata(P, valido) {
     <div class="griglia">${P.squadre[0].map(m => scheda(m)).join('')}</div><p class="conferma"><button class="pri" id="ok">Torna al menu</button></p>`;
   $('#ok').addEventListener('click', homeDraft);
 }
-const carteRitocco = () => mischia(FASI.map(f => f.id)).slice(0, 3).map(fase => ({ fase, i: rnd(IN_SQUADRA) }));
+const carteRitocco = () => mischia(FASI.map(f => f.id)).slice(0, 3).map(fase => ({ fase, i: rnd(IN_SQUADRA), j: fase === 'mosse' ? rnd(4) : undefined }));
 const ICONA_FASE = { pokemon: () => png('poke-ball'), abilita: () => png('rare-candy'), mosse: () => png('tm-normal'), ev: () => png('potion'), natura: () => png('leaf-stone'), strumento: () => daFoglio(714) };
 async function ritocca(P) {
   const R = P.ritocco, sq = P.squadre[0], nomeF = id => FASI.find(f => f.id === id).nome;
   const chiudi = () => { P.ritocco = null; salva(P); };
   if (R.scelta === undefined) {
     app.innerHTML = `${testata('Cambia un pezzo', 'Scegli che cosa ripescare', '<button id="esci">Menu</button>')}
-      <div class="griglia">${R.carte.map((c, i) => `<div class="card click" data-r="${i}"><div class="nodo">${ICONA_FASE[c.fase]()}</div><div class="nome">${nomeF(c.fase)}</div><div class="riga">${iconaPoke(sq[c.i].specie)}<span class="mu">${c.fase === 'pokemon' ? 'Sostituisce' : 'Per'} ${esc(Dex.species.get(sq[c.i].specie).name)}</span></div></div>`).join('')}</div>
+      <div class="griglia">${R.carte.map((c, i) => `<div class="card click" data-r="${i}"><div class="nodo">${ICONA_FASE[c.fase]()}</div><div class="nome">${nomeF(c.fase)}</div><div class="riga">${iconaPoke(sq[c.i].specie)}<span class="mu">${c.fase === 'pokemon' ? 'Sostituisce' : c.fase === 'mosse' ? `Al posto di ${esc(nMossa(sq[c.i].mosse[c.j]))}, per` : 'Per'} ${esc(Dex.species.get(sq[c.i].specie).name)}</span></div></div>`).join('')}</div>
       <p><button id="salta">Tieni la squadra com'è</button></p>`;
     $('#esci').addEventListener('click', esciDraft);
     const e = await clic('[data-r]', '#salta');
     if (e.id === 'salta') return chiudi();
     R.scelta = +e.dataset.r; const c = R.carte[R.scelta];
-    R.offerta = creaOfferta(c.fase, sq, c.i, [sq], bst(Dex.species.get(sq[c.i].specie)) + 30); salva(P);
+    R.offerta = creaOfferta(c.fase, sq, c.i, [sq]); salva(P);
   }
   const c = R.carte[R.scelta];
   app.innerHTML = testata(FASI.find(f => f.id === c.fase).titolo, `Per ${esc(Dex.species.get(sq[c.i].specie).name)}`, '<button id="esci">Menu</button>');
   $('#esci').addEventListener('click', esciDraft);
   const p = mostraOfferta({ fase: c.fase, offerta: R.offerta, m: sq[c.i], attiva: true, dopo: '<p><button id="tieni">Tieni quello che hai</button></p>' });
   const v = await Promise.race([p, clic('#tieni').then(() => null)]);
-  if (v !== null) applica(c.fase, sq, c.i, R.offerta, v);
+  if (v !== null) applica(c.fase, sq, c.i, R.offerta, v, c.j);
   chiudi();
 }
 
@@ -416,7 +410,7 @@ async function crea(n, nome) {
   } catch (e) { console.warn(e); if (s === sessione) menuOnline('', 'Non riesco ad aprire la stanza. Controlla la connessione e riprova.'); }
 }
 async function ospita({ serie: n, nomi }, rete, valido) {
-  const P = { modo: 'online', k: 0, fasce: [], offerta: null, ultima: null, serie: n, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI) };
+  const P = { modo: 'online', k: 0, offerta: null, ultima: null, serie: n, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI) };
   rete.svuota();
   await faiDraft(P, rete);
   if (valido()) await serie(P, rete, valido);
