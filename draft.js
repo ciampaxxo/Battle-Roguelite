@@ -19,10 +19,10 @@ const VITE = 2;
 const STATS = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
 
 // ---------- cosa può uscire (regole di Pokedraft: sempre tre proposte a caso, senza ripetizioni nella squadra) ----------
-// tre gruppi: comuni, speciali (Paradosso e Ultracreature) e leggendari. Fuori i leggendari più forti (Mewtwo, Koraidon…)
+// quattro gruppi: comuni, speciali (Paradosso e Ultracreature), leggendari e supremi (Mewtwo, Koraidon…, solo con la regola apposita)
 const conTag = (s, ...t) => s.tags.some(x => t.includes(x));
-const gruppo = id => { const s = Dex.species.get(id); return conTag(s, 'Restricted Legendary') || id === 'ditto' ? '' : conTag(s, 'Paradox', 'Ultra Beast') ? 'speciale' : conTag(s, 'Sub-Legendary', 'Mythical') ? 'leggendario' : bst(s) > 400 ? 'comune' : ''; };
-const SPECIE = { comune: [], speciale: [], leggendario: [], mega: [] };
+const gruppo = id => { const s = Dex.species.get(id); return id === 'ditto' ? '' : conTag(s, 'Restricted Legendary') ? bst(s) >= 600 && !s.requiredItems ? 'supremo' : '' : conTag(s, 'Paradox', 'Ultra Beast') ? 'speciale' : conTag(s, 'Sub-Legendary', 'Mythical') ? 'leggendario' : bst(s) > 400 ? 'comune' : ''; };
+const SPECIE = { comune: [], speciale: [], leggendario: [], supremo: [], mega: [] };
 for (const id of POOL) if (Dex.species.get(id).baseSpecies !== 'Arceus') SPECIE[gruppo(id)]?.push(id);
 // Ultracreature: non sono nei giochi di nona generazione, ma il motore le conosce
 for (const id of ['nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'naganadel', 'stakataka', 'blacephalon']) SPECIE.speciale.push(id);
@@ -32,8 +32,8 @@ for (const it of Dex.items.all()) if (it.megaStone && it.isNonstandard === 'Past
 for (const id in PIETRE) if (gruppo(id) !== 'leggendario') SPECIE.mega.push(id);
 const CRISTALLI = {}; for (const it of Dex.items.all()) if (it.zMoveType) CRISTALLI[it.zMoveType] = it.name;
 const naturali = specie => [...new Set(Object.values(Dex.species.get(specie).abilities).map(a => Dex.abilities.get(a).id))];
-/** Che cosa esce in ogni giro, uguale per tutti e due i giocatori: con le regole attive un giro di soli leggendari e uno di sole specie che megaevolvono; sempre due giri con uno speciale tra le tre proposte. */
-const creaPiano = (n, R) => mischia([...(R.leg ? ['leggendario'] : []), ...(R.mega ? ['mega'] : []), 'speciale', ...(n > 3 ? ['speciale'] : []), ...Array(n).fill('comune')].slice(0, n));
+/** Che cosa esce in ogni giro, uguale per tutti e due i giocatori: con le regole attive un giro di soli leggendari, uno di soli leggendari più forti e uno di sole specie che megaevolvono; sempre due giri con uno speciale tra le tre proposte. */
+const creaPiano = (n, R) => mischia([...(R.leg ? ['leggendario'] : []), ...(R.forti ? ['supremo'] : []), ...(R.mega ? ['mega'] : []), 'speciale', ...(n > 3 ? ['speciale'] : []), ...Array(n).fill('comune')].slice(0, n));
 const creaPianoZ = (n, R) => R.z ? mischia([...Array(n).keys()]).slice(0, 2) : [];      // a chi viene proposto un Cristallo Z
 // fuori solo le abilità legate a una specie o senza effetto nelle lotte singole
 const ABIL_INUTILI = new Set('noability asoneglastrier asonespectrier battlebond commander disguise embodyaspectcornerstone embodyaspecthearthflame embodyaspectteal embodyaspectwellspring flowergift forecast gulpmissile hungerswitch iceface multitype powerconstruct rkssystem schooling shieldsdown stancechange terashift terashell teraformzero zenmode zerotohero ballfetch battery costar curiousmedicine flowerveil friendguard healer honeygather hospitality minus plus powerofalchemy powerspot receiver runaway symbiosis telepathy'.split(' '));
@@ -59,7 +59,7 @@ function creaOfferta(fase, squadra, i, tutte, R = {}, tipo = 'comune', conZ = fa
       for (const b of mischia(Object.keys(perBase))) { if (out.length >= quanti) break; if (!presi.has(b)) { presi.add(b); out.push(pesca(perBase[b])); } }
     };
     if (tipo === 'speciale') aggiungi('speciale', 1);
-    aggiungi(tipo === 'leggendario' || tipo === 'mega' ? tipo : 'comune', n);
+    aggiungi(['leggendario', 'supremo', 'mega'].includes(tipo) ? tipo : 'comune', n);
     return tipo === 'speciale' ? mischia(out) : out;
   }
   if (fase === 'abilita' && R.abil) return naturali(squadra[i].specie);      // scelta libera tra quelle del Pokémon
@@ -136,16 +136,9 @@ function squadraBot(quanti, bravura, contro = [], R = {}) {
   for (const f of FASI) for (let i = 0; i < quanti; i++) for (let j = 0; j < (f.id === 'mosse' ? 4 : 1); j++) { const o = creaOfferta(f.id, sq, i, [sq, contro], R, piano[i], pianoZ.includes(i)); applica(f.id, sq, i, o, sceltaBot(f.id, sq[i], o, bravura)); }
   return sq;
 }
-// come l'IA della Scalata, ma cambia Pokémon quando non può fare danni
+// l'IA della Scalata più i potenziamenti delle regole opzionali
 function sceltaBotLotta(battle) {
-  const req = battle.p2.activeRequest, me = battle.p2.active[0], foe = battle.p1.active[0], a = req.active?.[0];
-  if (a && foe && !foe.fainted && !a.trapped && !a.maybeTrapped && Math.random() < .6) {
-    const forza = (p, l) => Math.max(0, ...l.map(x => Dex.moves.get(x).category === 'Status' ? 0 : valutaMossa(p, foe, x)));
-    if (forza(me, a.moves.filter(m => !m.disabled && m.pp !== 0).map(m => m.id)) < 15) {
-      const alt = battle.p2.pokemon.map((p, i) => ({ i, p })).filter(x => !x.p.fainted && !x.p.isActive).map(x => ({ i: x.i, v: forza(x.p, x.p.moves) })).sort((x, y) => y.v - x.v)[0];
-      if (alt && alt.v > 40) return 'switch ' + (alt.i + 1);
-    }
-  }
+  const a = battle.p2.activeRequest.active?.[0];
   let v = sceltaIA(battle);
   const k = /^move (\d)$/.exec(v || '');
   if (!a || !k) return a && !a.canTerastallize ? v?.replace(' terastallize', '') : v;
@@ -216,7 +209,7 @@ function preparaOfferta(P) {
 }
 function mostraDraft(P, io) {
   const { fase, i, chi } = passo(P), tocca = chi === io, altro = nG(P) > 1 ? 1 - io : null;
-  app.innerHTML = `${testata(tocca ? fase.id === 'pokemon' && P.piano?.[i] === 'leggendario' ? 'Scegli un leggendario' : fase.id === 'pokemon' && P.piano?.[i] === 'mega' ? 'Scegli chi può megaevolversi' : fase.titolo : `Sceglie ${esc(P.nomi[chi])}`, `${P.squadre[chi][i] ? esc(Dex.species.get(P.squadre[chi][i].specie).name) + ', ' : ''}${fase.id === 'mosse' ? `mossa ${(P.squadre[chi][i].mosse || []).length + 1} di 4` : `${i + 1} di ${IN_SQUADRA}`}`, '<button id="esci">Menu</button>')}
+  app.innerHTML = `${testata(tocca ? fase.id === 'pokemon' && ['leggendario', 'supremo'].includes(P.piano?.[i]) ? 'Scegli un leggendario' : fase.id === 'pokemon' && P.piano?.[i] === 'mega' ? 'Scegli chi può megaevolversi' : fase.titolo : `Sceglie ${esc(P.nomi[chi])}`, `${P.squadre[chi][i] ? esc(Dex.species.get(P.squadre[chi][i].specie).name) + ', ' : ''}${fase.id === 'mosse' ? `mossa ${(P.squadre[chi][i].mosse || []).length + 1} di 4` : `${i + 1} di ${IN_SQUADRA}`}`, '<button id="esci">Menu</button>')}
     <ol class="fasi">${FASI.map(f => `<li class="${f === fase ? 'qui' : FASI.indexOf(f) < FASI.indexOf(fase) ? 'fatta' : ''}">${f.nome}</li>`).join('')}</ol>
     ${striscia('Tu', P.squadre[io], tocca ? i : -1)}${altro === null ? '' : striscia(P.nomi[altro], P.squadre[altro], tocca ? -1 : i)}
     <p class="mu ultima">${P.ultima && P.ultima.chi !== io ? `${esc(P.nomi[P.ultima.chi])} ha preso ${esc(P.ultima.testo)}.` : ''}</p>`;
@@ -300,7 +293,7 @@ async function fineLotta(campo, vinta) {
 }
 
 // ---------- menu ----------
-const REGOLE = [['abil', 'Abilità naturali', 'Scegli tra quelle del Pokémon, nascosta compresa, invece di pescarle a caso.'], ['leg', 'Un leggendario garantito', 'Una delle 6 scelte propone solo leggendari.'], ['mega', 'Megaevoluzione', 'Una scelta propone solo specie che megaevolvono, con la loro pietra tra gli strumenti.'],
+const REGOLE = [['abil', 'Abilità naturali', 'Scegli tra quelle del Pokémon, nascosta compresa, invece di pescarle a caso.'], ['leg', 'Un leggendario garantito', 'Una delle 6 scelte propone solo leggendari.'], ['forti', 'Leggendari più forti', 'Una scelta propone solo leggendari come Mewtwo, Rayquaza e Koraidon.'], ['mega', 'Megaevoluzione', 'Una scelta propone solo specie che megaevolvono, con la loro pietra tra gli strumenti.'],
   ['z', 'Mosse Z', 'A due Pokémon viene proposto un Cristallo Z adatto a una loro mossa.'], ['dyn', 'Dynamax', 'Una volta per lotta, per tre turni: PS doppi e mosse Dynamax.'], ['tera', 'Teracristal', 'Una volta per lotta, con il primo tipo del Pokémon.']];
 const opzioni = () => `<fieldset class="opzioni"><legend>Regole opzionali, valide per tutti e due</legend>${REGOLE.map(([id, n, d]) => `<label class="opzione"><input type="checkbox" data-reg="${id}" ${meta.regole[id] ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</fieldset>`;
 const ascoltaOpzioni = () => app.querySelectorAll('[data-reg]').forEach(e => e.addEventListener('change', () => { meta.regole[e.dataset.reg] = e.checked; salvaMeta(); }));

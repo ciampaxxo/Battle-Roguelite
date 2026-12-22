@@ -101,6 +101,14 @@ export function sceltaIA(battle) {
   }
   const me = side.active[0], mosse = req.active[0].moves;
   if (!foe || foe.fainted || !me) return "default";      // nessun bersaglio valutabile: sceglie il motore
+  // se non può fare danni, di solito cambia Pokémon
+  if (!req.active[0].trapped && !req.active[0].maybeTrapped && Math.random() < .6) {
+    const forza = (p, l) => Math.max(0, ...l.map(x => Dex.moves.get(x).category === 'Status' ? 0 : valutaMossa(p, foe, x)));
+    if (forza(me, mosse.filter(m => !m.disabled && m.pp !== 0).map(m => m.id)) < 15) {
+      const alt = side.pokemon.map((p, i) => ({ i, p })).filter(x => !x.p.fainted && !x.p.isActive).map(x => ({ i: x.i, v: forza(x.p, x.p.moves) })).sort((x, y) => y.v - x.v)[0];
+      if (alt && alt.v > 40) return 'switch ' + (alt.i + 1);
+    }
+  }
   let migliore = 0, top = -1;
   mosse.forEach((mv, i) => { if (mv.disabled || mv.pp === 0) return; const v = valutaMossa(me, foe, mv.id) * (0.85 + Math.random() * 0.3); if (v > top) { top = v; migliore = i; } });
   if (top < 0) return 'default';
