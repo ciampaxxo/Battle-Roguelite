@@ -44,7 +44,7 @@ export const dAbil = x => TXT_IT.Abilities[toID(x)]?.shortDesc || TXT_EN.Abiliti
 export const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
 
 // ---------- grafica ----------
-export const spriteid = s => { const b = toID(s.baseSpecies); return (b === s.id ? b : b + '-' + toID(s.forme)).replace('greninja-bond', 'greninja'); };
+export const spriteid = s => { const b = toID(s.baseSpecies); return (b === s.id ? b : b + '-' + toID(s.forme)).replace('greninja-bond', 'greninja').replace('rockruff-dusk', 'rockruff'); };
 export function sprite(specie) {
   const s = Dex.species.get(specie), anim = MISURE[s.id]?.front;
   return `img/sprites/${anim ? 'ani' : 'gen5'}/${spriteid(s)}.${anim ? 'gif' : 'png'}`;

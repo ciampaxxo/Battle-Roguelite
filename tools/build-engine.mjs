@@ -96,7 +96,8 @@ console.log('ok', (fs.statSync(path.join(out, 'showdown.js')).size / 1e6).toFixe
   const { Dex, Teams } = await import(path.join(out, 'showdown.js'));
   const sets = Teams.getGenerator('gen9randombattle').randomSets;
   const res = {};
-  for (const id of Object.keys(sets)) {
+  const { LINEE } = await import(path.join(here, '../linee.js'));
+  for (const id of new Set([...Object.keys(sets), ...LINEE])) {
     let sp = Dex.species.get(id); const mosse = new Set();
     for (let s = sp; s && s.exists; s = s.prevo ? Dex.species.get(s.prevo) : null) {
       for (const sid of [s.id, Dex.species.get(s.baseSpecies).id, s.changesFrom && Dex.species.get(s.changesFrom).id].filter(Boolean)) {
@@ -104,7 +105,7 @@ console.log('ok', (fs.statSync(path.join(out, 'showdown.js')).size / 1e6).toFixe
         for (const [m, src] of Object.entries(l)) if (src.some(x => x.startsWith('9')) && !Dex.moves.get(m).isNonstandard) mosse.add(m);
       }
     }
-    for (const set of sets[id].sets) for (const m of set.movepool) mosse.add(Dex.moves.get(m).id);
+    for (const set of sets[id]?.sets || []) for (const m of set.movepool) mosse.add(Dex.moves.get(m).id);
     res[id] = [...mosse].sort();
   }
   fs.writeFileSync(path.join(out, 'mosse.json'), JSON.stringify(res));
