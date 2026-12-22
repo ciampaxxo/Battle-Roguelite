@@ -9,7 +9,7 @@ function scegliModalita() {
   const carta = (id, sfondo, titolo, testo, l) => `<button class="modo" id="${id}" style="background-image:url(img/sprites/gen6bgs/bg-${sfondo}.jpg)">${eroi(l)}<span class="tit"><b>${titolo}</b><span>${testo}</span></span></button>`;
   app.innerHTML = `${testataCon('skypillar', 'Battle Roguelite', 'A cosa vuoi giocare?')}
     <div class="modi">
-      ${carta('m-rogue', 'forest', 'Scalata', 'Roguelite: otto mappe a rami, otto Custodi e la Vetta. Catturi e alleni la squadra lungo la strada.', ['venusaur', 'charizard', 'blastoise'])}
+      ${carta('m-rogue', 'forest', 'Scalata', 'Roguelite: otto palestre, i Superquattro e il Campione. La squadra parte dallo stadio base e si evolve lungo la strada.', ['venusaur', 'charizard', 'blastoise'])}
       ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra pezzo per pezzo, con abilità e mosse casuali. Contro il computer, in scalata o con un amico.', ['regirock', 'garchomp', 'slaking'])}
     </div>
     <p class="mu">Gioco amatoriale non ufficiale. Lotte, sprite e animazioni di <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</p>`;
