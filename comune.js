@@ -32,15 +32,19 @@ export const mischia = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const VELOCE = location.search.includes('veloce');   // ?veloce: niente pause (per i test)
 export const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
-export const tipoHTML = t => `<span class="tipo" style="background:${(TIPI[t] || ['', '#777'])[1]}">${(TIPI[t] || [t])[0]}</span>`;
-// nomi italiani di mosse, strumenti e abilità (testi di Showdown); descrizioni in inglese dove manca la traduzione
+export const coloreTipo = t => (TIPI[t] || ['', '#777777'])[1];
+export const tipoIco = t => TIPI[t] && t !== 'Stellar' ? `<img class="ti" src="img/tipi/${t.toLowerCase()}.svg" alt="">` : '';
+export const tipoHTML = t => `<span class="tipo" style="--t:${coloreTipo(t)}">${tipoIco(t)}${(TIPI[t] || [t])[0]}</span>`;
+// nomi italiani dai testi di Showdown, descrizioni italiane da PokeAPI (engine/testi.json)
 export const TXT_IT = Dex.loadTextData('it'), TXT_EN = Dex.loadTextData();
 export const nMossa = x => TXT_IT.Moves[toID(x)]?.name || Dex.moves.get(x).name;
 export const nStrum = x => x ? TXT_IT.Items[toID(x)]?.name || Dex.items.get(x).name : '';
 export const nAbil = x => TXT_IT.Abilities[toID(x)]?.name || Dex.abilities.get(x).name;
-export const dMossa = x => TXT_IT.Moves[toID(x)]?.shortDesc || TXT_EN.Moves[toID(x)]?.shortDesc || '';
-export const dStrum = x => TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
-export const dAbil = x => TXT_IT.Abilities[toID(x)]?.shortDesc || TXT_EN.Abilities[toID(x)]?.shortDesc || '';
+let TESTI = { m: {}, a: {}, i: {} };
+fetch('engine/testi.json').then(r => r.json()).then(t => { TESTI = t; }).catch(() => {});
+export const dMossa = x => TESTI.m[toID(x)] || TXT_IT.Moves[toID(x)]?.shortDesc || TXT_EN.Moves[toID(x)]?.shortDesc || '';
+export const dStrum = x => TESTI.i[toID(x)] || (Dex.items.get(x).zMoveType ? `Permette di usare una mossa Z di tipo ${TIPI[Dex.items.get(x).zMoveType][0]}.` : '') || TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
+export const dAbil = x => TESTI.a[toID(x)] || TXT_IT.Abilities[toID(x)]?.shortDesc || TXT_EN.Abilities[toID(x)]?.shortDesc || '';
 export const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
 
 // ---------- grafica ----------
@@ -57,9 +61,36 @@ export function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 4
 export const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
 export const iconaStrum = item => item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
 export const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;
+export const volto = n => `<img class="allen" src="img/volti/${n}.png" alt="">`;      // solo il viso, per i nodi della mappa
 export const ritratto = n => `<img class="allen" src="img/sprites/trainers/${n}.png" alt="">`;
 export const BALL = png('poke-ball');
-export const testataCon = (sfondo, titolo, sotto = '', dentro = '') => `<header class="testata" style="background-image:url(img/sprites/gen6bgs/bg-${sfondo}.jpg)">${dentro}<div class="tit"><h1>${titolo}</h1>${sotto ? `<p>${sotto}</p>` : ''}</div></header>`;
+/** Imposta il luogo: --sf è lo sfondo nitido (mappa), --sfs la miniatura sfocata che riempie la pagina. */
+const luce = n => { document.body.style.setProperty('--sf', `url(img/sprites/gen6bgs/bg-${n}.jpg)`); document.body.style.setProperty('--sfs', `url(img/sfocati/bg-${n}.jpg)`); };
+/** Testata di una schermata. Lo sfondo del luogo riempie tutta la pagina (body::before). dentro: pulsanti e, nelle pagine iniziali, i Pokémon in mostra. */
+export const testataCon = (sfondo, titolo, sotto = '', dentro = '') => {
+  luce(sfondo); app.className = '';
+  return `<header class="testa ${dentro.includes('eroi') ? 'grande' : ''}">${dentro}<div class="tit"><h1>${titolo}</h1>${sotto ? `<p>${sotto}</p>` : ''}</div></header>`;
+};
+// ---------- schede ----------
+export const TOCCO = 'role="button" tabindex="0"';      // schede da toccare: si usano anche da tastiera
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]')) { e.preventDefault(); e.target.click(); } });
+const SIGLE = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
+/** Statistiche come barrette. max: valore che riempie la barra (160 per le basi, 450 per quelle al livello 100). */
+export const statHTML = (v, max = 160) => `<div class="stats">${SIGLE.map(([k, n]) => { const q = Math.min(1, v[k] / max); return `<span class="${q < .35 ? 'q1' : q < .52 ? 'q2' : q < .7 ? 'q3' : 'q4'}"><small>${n}</small><b>${v[k]}</b><i style="--q:${Math.round(q * 100)}%"></i></span>`; }).join('')}</div>`;
+export const barraPS = q => `<span class="barra"><i class="${q < .25 ? 'b' : q < .5 ? 'm' : ''}" style="width:${Math.round(q * 100)}%"></i></span>`;
+export const catMossa = mv => mv.category === 'Status' ? 'Stato' : `${mv.category === 'Physical' ? 'Fisico' : 'Speciale'} ${mv.basePower || 'variabile'}`;
+export const mossaMini = id => { const mv = Dex.moves.get(id); return `<span class="mv" style="--t:${coloreTipo(mv.type)}">${tipoIco(mv.type)}${esc(nMossa(id))}</span>`; };
+/** Una mossa intera: nome, tipo, categoria, precisione, descrizione. corta: senza descrizione. */
+export const cartaMossa = (id, attr = '', { corta = false, cls = '' } = {}) => { const mv = Dex.moves.get(id); return `<${attr.startsWith('data-dim') ? 'button' : 'div'} class="card mossa ${attr ? 'click' : ''} ${cls}" style="--t:${coloreTipo(mv.type)}" ${attr} ${attr ? TOCCO : ''}><div class="riga-n">${tipoIco(mv.type)}<b class="nome">${esc(nMossa(id))}</b></div><div class="dett">${catMossa(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}${corta ? '' : ` · ${mv.pp * 1.6 | 0} PP`}</div>${corta ? '' : `<div class="mu">${esc(dMossa(id))}</div>`}</${attr.startsWith('data-dim') ? 'button' : 'div'}>`; };
+/** Scheda di un Pokémon, uguale in tutte le schermate: si mostra solo quello che viene passato. */
+export function cartaPoke({ specie, lv, hp, stat, max, mosse, abil, strum, natura, extra = '', attr = '', cls = '' }) {
+  const s = Dex.species.get(specie), [a, b = a] = s.types.map(coloreTipo);
+  return `<div class="card pk ${attr ? 'click' : ''} ${cls}" style="--t:${a};--t2:${b}" ${attr} ${attr ? TOCCO : ''}>
+    <div class="testa-pk"><span class="ritr"><img src="${sprite(s.id)}" alt="" loading="lazy"></span>
+      <div class="dati"><div class="nome">${esc(s.name)}${lv ? ` <span class="lv">Lv ${lv}</span>` : ''}</div><div class="tipi">${s.types.map(tipoHTML).join('')}</div>${hp === undefined ? '' : barraPS(hp)}</div></div>
+    ${stat ? statHTML(stat, max) : ''}${mosse?.length ? `<div class="mvs">${mosse.map(mossaMini).join('')}</div>` : ''}
+    ${abil || strum ? `<div class="righe">${abil ? `<span title="${esc(dAbil(abil))}"><small>Abilità</small>${esc(nAbil(abil))}${natura ? ' · ' + natura : ''}</span>` : ''}${strum ? `<span title="${esc(dStrum(strum))}"><small>Strumento</small>${iconaStrum(strum)}${esc(nStrum(strum))}</span>` : ''}</div>` : ''}${extra}</div>`;
+}
 
 export const POOL = Object.keys(gen.randomSets).filter(id => { const s = Dex.species.get(id); return s.exists && !s.battleOnly; });
 export const leggendario = s => s.tags.some(t => ['Restricted Legendary', 'Mythical', 'Sub-Legendary', 'Paradox', 'Ultra Beast'].includes(t));
@@ -129,11 +160,12 @@ export const lato = id => id.startsWith('p1') ? 'mio' : 'nem';
 /** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa } */
 export function apriLotta(info) {
   let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
+  luce(info.sfondo); app.className = 'p-lotta';
   app.innerHTML = `
-    <div class="sfida">${info.ritratto ? ritratto(info.ritratto) : ''}<div><b>${esc(info.titolo)}</b><span class="mu">${esc(info.sotto)}</span></div>
-      <div class="balls" id="contaNem"></div><button id="rapida"></button></div>
-    <div class="campo"><div class="battle" id="campo"></div></div>
-    <div class="log" id="log" role="log"></div>
+    <div class="sfida">${info.ritratto ? ritratto(info.ritratto) : ''}<div class="chi"><b>${esc(info.titolo)}</b><span class="mu">${esc(info.sotto)}</span></div>
+      <div class="balls" id="contaNem"></div><button id="rapida" class="lieve"></button></div>
+    <div class="arena"><div class="campo"><div class="battle" id="campo"></div></div>
+    <div class="log" id="log" role="log"></div></div>
     <div id="comandi"></div>`;
   const logEl = $('#log'), box = $('#comandi');
   const scrivi = (t, cls = '') => { const p = document.createElement('p'); p.innerHTML = t; if (cls) p.className = cls; logEl.append(p); logEl.scrollTop = logEl.scrollHeight; };
@@ -184,7 +216,7 @@ export function apriLotta(info) {
     return t;
   }
   const campo = VELOCE ? { mostra: async righe => righe.forEach(alTesto), chiudi() {}, velocita() {} } : creaCampo({ cornice: $('#campo'), sfondo: info.sfondo, nome: traduci, tipi: TIPI, alTesto, veloce: rapida });
-  const scriviRapida = () => { $('#rapida').textContent = rapida ? 'Velocità: rapida' : 'Velocità: normale'; };
+  const scriviRapida = () => { $('#rapida').textContent = rapida ? 'Veloce' : 'Normale'; $('#rapida').title = 'Velocità delle animazioni'; $('#rapida').setAttribute('aria-pressed', rapida); };
   scriviRapida();
   $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
 
@@ -195,9 +227,9 @@ export function apriLotta(info) {
       const [ps, max] = p.condition.split(' ')[0].split('/').map(Number), ko = p.condition.endsWith('fnt'), det = p.details.split(', '), lv = det.find(x => /^L\d/.test(x));
       return { i, ko, attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
     });
-    const elenco = forzato => `<div class="squadra">${squadra.map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo ? 'disabled' : ''}>${iconaPoke(p.specie)}<span><b>${esc(p.nome)}</b><br><small>${p.ko ? 'KO' : p.pct + '%'} · Lv ${p.lv}</small></span></button>`).join('')}</div>${forzato ? '' : '<p><button id="annulla">Indietro</button></p>'}`;
+    const elenco = forzato => `<div class="squadra">${squadra.map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
     const collega = () => box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => scegli('switch ' + b.dataset.sw)));
-    if (req.forceSwitch) { box.innerHTML = '<b>Chi mandi in campo?</b>' + elenco(true); return collega(); }
+    if (req.forceSwitch) { box.innerHTML = '<h2>Chi mandi in campo?</h2>' + elenco(true); return collega(); }
     const a = req.active[0], trap = a.trapped || a.maybeTrapped;
     // potenziamenti disponibili in questo turno: se ne può usare uno alla volta
     const POT = [['mega', a.canMegaEvo, 'Megaevoluzione'], ['zmove', a.canZMove, 'Mossa Z'], ['dynamax', a.canDynamax, 'Dynamax'], ['terastallize', a.canTerastallize, `Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})`]].filter(x => x[1]);
@@ -209,15 +241,15 @@ export function apriLotta(info) {
         if (z) { nome = z.move.startsWith('Z-') ? 'Z ' + nome : nMossa(z.move); if (base.category !== 'Status') forza = Dex.moves.get(z.move).basePower > 1 ? Dex.moves.get(z.move).basePower : base.zMove?.basePower || forza; }
         if (max?.[i]) { mv = Dex.moves.get(max[i].move); nome = nMossa(mv.id); if (base.category !== 'Status') { forza = base.maxMove?.basePower || forza; tipo = mv.type; } }
         const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(base, nemico), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc(dMossa(mv.id))}"><b>${esc(nome)}</b><small>${(TIPI[tipo] || [tipo])[0]} · ${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + forza} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${ef ? ' · ' + ef : ''}</small></button>`; }).join('')}</div>
-        <div class="riga" style="margin-top:8px">
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</small></span>${ef && ef !== 'normale' ? `<em class="${ef === 'superefficace' ? 'su' : 'giu'}">${ef}</em>` : ''}</button>`; }).join('')}</div>
+        <div class="riga azioni">
           <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo) ? 'disabled' : ''}>Cambia Pokémon</button>
           ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
           ${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
         </div>`;
       box.querySelectorAll('[data-pot]').forEach(b => b.addEventListener('click', () => { pot = pot === b.dataset.pot ? '' : b.dataset.pot; menu(); }));
       box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => scegli(`move ${b.dataset.mv}${pot ? ' ' + pot : ''}`)));
-      $('#cambia').addEventListener('click', () => { box.innerHTML = '<b>Cambia con:</b>' + elenco(false); collega(); $('#annulla').addEventListener('click', menu); });
+      $('#cambia').addEventListener('click', () => { box.innerHTML = '<h2>Cambia con</h2>' + elenco(false); collega(); $('#annulla').addEventListener('click', menu); });
       $('#resa')?.addEventListener('click', () => { if (confirm('Vuoi arrenderti? Perdi questa lotta.')) scegli('resa'); });
     };
     menu();
