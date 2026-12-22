@@ -500,6 +500,9 @@ function indirizzo(codice) {
 }
 const linkStanza = codice => `${location.origin}${location.pathname}?stanza=${codice}`;
 const copiaLink = codice => navigator.clipboard ? navigator.clipboard.writeText(linkStanza(codice)).then(() => toast('Link copiato'), () => prompt('Copia il link:', linkStanza(codice))) : prompt('Copia il link:', linkStanza(codice));
+/** Dal pannello di condivisione si manda il link senza lasciare la pagina, che così resta attiva. */
+const mandaLink = codice => navigator.share({ title: 'Battle Roguelite', text: `Sfidami alla draft! Codice ${codice}`, url: linkStanza(codice) }).catch(e => { if (e.name !== 'AbortError') copiaLink(codice); });
+const condivide = () => !!navigator.share && matchMedia('(pointer:coarse)').matches;
 /** Una stanza si può ospitare da una scheda sola: chi apre il proprio link in un'altra scheda entra come amico. */
 const occupa = codice => !navigator.locks ? Promise.resolve(true) : new Promise(ok => {
   const s = sessione, basta = new AbortController(), t = setTimeout(() => basta.abort(), 1500);
@@ -549,6 +552,7 @@ function menuOnline(codice = '', errore = '') {
 export async function entraDaLink(c) { const codice = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (!await rientra(codice)) menuOnline(codice); }
 const nomeSicuro = (x, d) => (typeof x === 'string' && x.replace(/[|<>\n]/g, '').trim().slice(0, 14)) || d;
 const DIVERSE = 'Tu e il tuo amico avete due versioni diverse del gioco. Chiudetelo e riapritelo tutti e due, o ricaricate la pagina, e riprovate.';
+const BLOCCATO = 'Vi siete trovati, ma una delle due reti blocca il collegamento diretto. Riprovo da solo: intanto uno dei due provi a passare dal Wi-Fi ai dati mobili, o viceversa.';
 const nuovaOnline = (codice, serie, regole, nomi) => ({ modo: 'online', codice, regole, conTera: !!regole.tera, serie, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI), parti: null, lotta: null });
 async function crea(n, nome) {
   lascia(); const s = sessione, P = nuovaOnline(nuovoCodice(), n, { ...meta.regole }, [nome, null]);
@@ -561,8 +565,8 @@ async function stanza(P) {
   let arrivato, aperta = false, finita = false; const primo = new Promise(ok => { arrivato = ok; });
   const manca = () => avvisoRete(`${esc(P.nomi[1])} non è in linea. Può rientrare con lo stesso link o con il codice <b>${codice}</b>: la partita è salvata.`, [['Copia il link', () => copiaLink(codice)]]);
   if (!P.nomi[1]) {
-    app.innerHTML = `${testata('La tua stanza', 'Manda il codice o il link al tuo amico', '<button id="esci" class="ind">Annulla</button>')}<p class="codice">${codice}</p><div class="riga"><button class="pri" id="copia">Copia il link</button></div><p class="mu" id="stato" role="status">Apertura della stanza…</p>`;
-    $('#copia').addEventListener('click', () => copiaLink(codice));
+    app.innerHTML = `${testata('La tua stanza', 'Manda il codice o il link al tuo amico', '<button id="esci" class="ind">Annulla</button>')}<p class="codice">${codice}</p><div class="riga">${condivide() ? '<button class="pri" id="manda">Manda il link</button><button id="copia">Copia il link</button>' : '<button class="pri" id="copia">Copia il link</button>'}</div><p id="stato" role="status">Apertura della stanza…</p><p class="mu">Poi resta su questa pagina: con un'altra app davanti il telefono la mette in pausa e il tuo amico non può entrare. Appena torni si collega da solo.</p>`;
+    $('#copia').addEventListener('click', () => copiaLink(codice)); $('#manda')?.addEventListener('click', () => mandaLink(codice));
     $('#esci').addEventListener('click', () => { cancella(OSPITO); homeDraft(); });
   } else manca();
   let rete;
@@ -578,7 +582,7 @@ async function stanza(P) {
         if (!valido()) return;
         if (x === 'versione') return toast('Il tuo amico ha una versione vecchia del gioco: digli di chiuderlo e riaprirlo, o di ricaricare la pagina');
         if (x === 'aperta') aperta = true;
-        const e = $('#stato'); if (e && !P.nomi[1]) e.textContent = x === 'aperta' ? 'Stanza aperta. In attesa del tuo amico…' : aperta ? 'Riapro la stanza…' : 'Il servizio per farvi incontrare non risponde: riprovo da solo…';
+        const e = $('#stato'); if (e && !P.nomi[1]) e.textContent = { aperta: 'Stanza aperta. In attesa del tuo amico…', bussa: 'Il tuo amico ti ha trovato: apro il collegamento…', bloccato: BLOCCATO }[x] || (aperta ? 'Riapro la stanza…' : 'Il servizio per farvi incontrare non risponde: riprovo da solo…');
       },
     });
   } catch (e) { console.warn(e); if (valido()) menuOnline('', 'Non riesco ad aprire la stanza. Controlla la connessione e riprova.'); return; }
@@ -598,7 +602,8 @@ async function stanza(P) {
 /** L'amico che entra, o rientra, nella stanza. Se ha già giocato in questa stanza la sua chiave gli ridà il posto. */
 async function entra(codice, nome) {
   lascia(); const s = sessione, valido = () => s === sessione, prima = leggi(OSPITE), mia = prima?.codice === codice ? prima : null, chiave = mia?.chiave || nuovoCodice() + nuovoCodice();
-  app.innerHTML = `${testata(mia ? 'Rientro…' : 'Collegamento…', 'Stanza ' + esc(codice), '<button id="esci" class="ind">Annulla</button>')}<p class="mu">${mia ? `Cerco la stanza di ${esc(mia.altro)}. Se non è in linea aspetto qui che torni.` : 'Cerco la stanza del tuo amico.'}</p>`; const cerca = $('.mu');
+  app.innerHTML = `${testata(mia ? 'Rientro…' : 'Collegamento…', 'Stanza ' + esc(codice), '<button id="esci" class="ind">Annulla</button>')}<p id="stato" role="status">${mia ? `Cerco la stanza di ${esc(mia.altro)}. Se non è in linea aspetto qui che torni.` : 'Cerco la stanza del tuo amico…'}</p>${mia ? '' : '<div class="riga"><button id="codice">Cambia codice</button></div>'}`; const cerca = $('#stato'), chi = mia?.altro || 'Il tuo amico';
+  $('#codice')?.addEventListener('click', () => menuOnline(codice));
   $('#esci').addEventListener('click', homeDraft);
   // i messaggi si eseguono in ordine; le domande al giocatore non bloccano quelli successivi. Chi rientra riceve il copione: si riparte da zero, senza animazioni
   let coda = Promise.resolve(), campo = null, giro = 0, altro = mia?.altro || 'il tuo amico', finita = false, rete;
@@ -619,12 +624,18 @@ async function entra(codice, nome) {
   const esegui = (m, subito) => { const g = giro; coda = coda.then(() => valido() && g === giro && fai[m.t]?.(m, subito)).catch(e => console.error(e)); };
   const MOTIVI = {
     versione: DIVERSE, sostituito: 'La partita continua in un\'altra scheda o su un altro dispositivo.', piena: 'La stanza è già occupata da un altro giocatore.',
-    'peer-unavailable': 'Nessuna stanza con questo codice. Controllalo con il tuo amico: deve avere la pagina aperta.',
+    'browser-incompatible': 'Questo browser non permette i collegamenti diretti. Prova ad aprire il link con Safari o Chrome.',
+  };
+  const FASI = {
+    servizio: 'Il servizio che vi fa incontrare non risponde. Controlla la connessione: riprovo da solo.',
+    assente: `La stanza ${codice} ora non è aperta. ${chi} deve avere il gioco davanti, non un'altra app: appena torna sulla pagina vi collegate da soli.${mia ? '' : ' Controlla anche che il codice sia giusto.'}`,
+    muta: `${chi} non risponde ancora: forse ha un'altra app davanti, come WhatsApp. Appena torna sul gioco vi collegate da soli.`,
+    trovata: 'Stanza trovata: apro il collegamento…', bloccato: BLOCCATO,
+    piena: 'La stanza risulta occupata. Se eri tu e ti sei appena scollegato, tra qualche secondo rientri: riprovo da solo.',
   };
   try {
     rete = await entraStanza(codice, { nome, chiave }, {
-      insisti: !!mia,
-      occupata: () => { cerca.textContent = 'La stanza risulta occupata. Se eri tu e ti sei appena scollegato, tra qualche secondo rientri: riprovo da solo.'; },
+      fase: x => { if (x === 'trovata' && cerca.textContent === BLOCCATO) return; cerca.textContent = FASI[x]; },      // il consiglio resta leggibile mentre si riprova
       dentro: b => { altro = nomeSicuro(b.nome, 'Amico'); avvisoRete(''); if (!finita) inGioco(); },
       messaggio: m => {
         if (m.t !== 'copione') return esegui(m);
@@ -635,7 +646,7 @@ async function entra(codice, nome) {
         if (finita) { rete.chiudi(); return avvisoRete(`${esc(altro)} ha lasciato la stanza.`); }
         app.inert = true; avvisoRete(`Collegamento con ${esc(altro)} interrotto. Riprovo da solo, e la partita riprende da dove eravate.`, [['Menu', esciDraft]]);
       },
-      fuori: motivo => { if (valido()) menuOnline(motivo === 'versione' ? '' : codice, MOTIVI[motivo] || 'Non riesco a raggiungere la stanza. Controlla il codice e che il tuo amico abbia la pagina aperta. Se è tutto giusto, provate con un\'altra connessione: alcune reti bloccano i collegamenti diretti.'); },
+      fuori: motivo => { if (valido()) menuOnline(motivo === 'versione' ? '' : codice, MOTIVI[motivo]); },
     });
   } catch (e) { console.warn(e); if (valido()) menuOnline(codice, 'Non riesco a collegarmi. Controlla la connessione e riprova.'); return; }
   if (!valido()) return rete.chiudi();

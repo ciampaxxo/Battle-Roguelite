@@ -30,7 +30,8 @@ addEventListener('appinstalled', () => { window.invitoApp = null; ridisegna(); }
 // ---------- aggiornamenti ----------
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') {      // su localhost no: durante lo sviluppo i file cambiano di continuo
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.versione) nuova(e.data.versione); });
-  navigator.serviceWorker.register('sw.js').then(reg => {
+  // chi arriva da un invito si collega prima, e solo dopo si salvano i file per giocare senza connessione
+  new Promise(f => setTimeout(f, location.search.includes('stanza=') ? 30000 : 0)).then(() => navigator.serviceWorker.register('sw.js')).then(reg => {
     let ultima = Date.now();      // l'app può restare aperta per giorni: tornandoci si guarda se è uscito qualcosa
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultima > 18e5) { ultima = Date.now(); reg.update().catch(() => {}); } });
   }).catch(() => {});
