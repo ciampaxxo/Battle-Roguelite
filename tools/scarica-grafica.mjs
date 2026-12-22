@@ -40,7 +40,7 @@ for (const s of specie) {
 }
 lavori.push(() => prendi('sprites/ani/substitute.gif', 'img/sprites/ani/substitute.gif'), () => prendi('sprites/ani-back/substitute.gif', 'img/sprites/ani-back/substitute.gif'));
 // ---- allenatori, icone, sfondi
-const gioco = fs.readFileSync('gioco.js', 'utf8'), lista = n => eval(gioco.match(new RegExp(`const ${n} = (\\[[^\\]]*\\])`))[1]);
+const gioco = ['comune.js', 'gioco.js', 'draft.js'].map(f => fs.readFileSync(f, 'utf8')).join('\n'), lista = n => eval(gioco.match(new RegExp(`const ${n} = (\\[[^\\]]*\\])`))[1]);
 const allen = new Set([...lista('CLASSI'), ...lista('RITRATTI'), ...[...gioco.matchAll(/sprite: '([a-z0-9]+)'/g)].map(m => m[1])]);
 for (const a of allen) lavori.push(() => prendi(`sprites/trainers/${a}.png`, `img/sprites/trainers/${a}.png`));
 for (const i of lista('ICONE_PNG')) lavori.push(() => prendi(`sprites/itemicons/${i}.png`, `img/sprites/itemicons/${i}.png`));

@@ -120,3 +120,27 @@ button.pri{background:var(--ac);color:var(--acs);border-color:var(--ac);font-wei
 #toast.on{opacity:1}
 @media (max-width:400px){.griglia{grid-template-columns:repeat(auto-fill,minmax(156px,1fr))}.poke{gap:6px}.ritr{width:54px;height:54px}.ritr img{max-width:54px;max-height:54px}}
 @media (prefers-reduced-motion:reduce){.mnodo.qui{animation:none}}
+/* scelta della modalità e draft */
+.modi{display:grid;gap:12px}
+.modo{position:relative;display:block;width:100%;min-height:236px;padding:0;overflow:hidden;border-radius:14px;background-size:cover;background-position:center 60%;text-align:left}
+.modo .eroi{inset:0 0 118px}.modo .tit{position:absolute;z-index:2;inset:auto 0 0;padding:34px 14px 12px;background:linear-gradient(#14232b00,#14232be8 38%);display:block}
+.modo b{display:block;font:700 34px/1 var(--tit);margin-bottom:4px}
+.sfide{display:grid;gap:8px}.sfide button{justify-content:flex-start;text-align:left;padding:8px 12px;gap:12px;min-height:84px}
+.sfide small{display:block;color:var(--mu);font-size:14px}.sfide .allen{width:72px;object-fit:contain;flex:none}
+.fasi{list-style:none;display:flex;gap:4px;margin:0 0 10px;padding:0}
+.fasi li{flex:1;font-size:12px;text-align:center;color:var(--mu);border-top:3px solid var(--pan2);padding-top:4px;line-height:1.15}
+.fasi .fatta{border-color:var(--ok)}.fasi .qui{border-color:var(--ac);color:var(--tx);font-weight:600}
+.striscia{display:flex;align-items:center;gap:8px;margin:4px 0}.striscia b{width:84px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.striscia span{display:flex;gap:3px;flex:1;min-width:0}.striscia i{flex:0 1 46px;height:34px;min-width:0;border-radius:6px;background:var(--pan);display:grid;place-items:center;overflow:hidden}
+.striscia i.qui{box-shadow:inset 0 0 0 2px var(--ac)}
+.ultima{min-height:20px;margin:6px 0}.sotto{margin-bottom:10px}
+.guarda .card{cursor:default;opacity:.75;pointer-events:none}
+.stat{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;margin-top:auto}
+.stat small{display:block;font-size:11px;color:var(--mu);line-height:1.1}
+.conferma{position:sticky;bottom:0;z-index:5;margin:12px -12px 0;padding:10px 12px;background:linear-gradient(#14232b00,var(--bg) 30%)}
+.primo{color:var(--ac);font-weight:600;font-size:14px}
+details{margin-top:12px}summary{cursor:pointer;padding:8px 0;min-height:44px}
+input:not([type=checkbox]){font:inherit;color:var(--tx);background:var(--pan);border:1px solid var(--bordo);border-radius:8px;padding:9px 12px;min-height:44px;width:100%}
+.campo-t{display:block;margin:10px 0}.riga .cod{width:150px;text-transform:uppercase;letter-spacing:3px}
+.codice{font:700 58px/1 var(--tit);letter-spacing:8px;text-align:center;margin:24px 0}
+.errore{background:#5a221b;border-radius:8px;padding:10px 12px}

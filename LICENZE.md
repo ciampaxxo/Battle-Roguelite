@@ -2,6 +2,7 @@
 
 - `engine/showdown.js`: simulatore di Pokémon Showdown, MIT (vedi `engine/LICENSE`).
 - `engine/scena.js`: motore grafico delle lotte del client di Pokémon Showdown (file `battle-*.ts` e `utils.ts`, di Guangcong Luo e collaboratori), MIT; animazioni delle mosse CC0. Include jQuery 2.2.4 (MIT, © jQuery Foundation).
+- `engine/peerjs.js`: PeerJS 1.5.5 (MIT, © Michelle Bu, Eric Zhang e collaboratori), per le partite online.
 - `img/fx/`: effetti di Pokémon Showdown, CC0, tranne: `icicle.png` e `lightning.png` di Clint Bellanger (GPLv2/GPLv3/CC-BY-SA 3.0); `rocks.png`, `rock1.png`, `rock2.png` di Gilad (GPLv3); `bone.png`, escluso dalla CC0 dagli autori.
 - `img/sprites/`: sprite, icone, allenatori e sfondi serviti da Pokémon Showdown. Pokémon e i relativi personaggi sono © Nintendo, Game Freak, Creatures e The Pokémon Company: non sono coperti da una licenza libera.
 - `img/font/`: Barlow, SIL Open Font License (`img/font/OFL.txt`).

@@ -1,34 +1,13 @@
 // Scalata — roguelite di lotte Pokémon. Le lotte usano il motore di Pokémon Showdown (engine/showdown.js).
 // Struttura: 8 mappe a rami (ognuna chiusa da un Custode che dà una medaglia) e la Vetta finale.
-import { Battle, Dex, Teams, toID } from './engine/showdown.js';
-import { MISURE, ICONE } from './engine/sprite.js';
-import { creaCampo } from './campo.js';
+import { Battle, Dex } from './engine/showdown.js';
+import { SFONDI, testataCon, FORMATO, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, miniatura, iconaPoke, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
 
-const FORMATO = 'gen9roguelitesingles';
 const N_MAPPE = 9;                          // 8 Custodi + la Vetta
 const STRATI = [3, 4, 3, 4, 3, 2];          // larghezza degli strati di una mappa, poi il Custode
 const STRATI_VETTA = [3, 4, 3];             // poi i 4 del Consiglio e il Campione, uno dopo l'altro
-const CHIAVE_RAPIDA = 'scalata-rapida', CHIAVE_RUN = 'scalata2-run', CHIAVE_META = 'scalata-meta';
-const gen = Teams.getGenerator('gen9randombattle');
-const $ = s => document.querySelector(s);
-const app = $('#app');
+const CHIAVE_RUN = 'scalata2-run', CHIAVE_META = 'scalata-meta';
 // ---------- dati e utilità ----------
-const TIPI = { Normal: ['Normale', '#9a9a74'], Fire: ['Fuoco', '#e5743a'], Water: ['Acqua', '#4f86e0'], Electric: ['Elettro', '#e0b020'], Grass: ['Erba', '#5fae49'], Ice: ['Ghiaccio', '#5cc6c6'], Fighting: ['Lotta', '#b0342c'], Poison: ['Veleno', '#9447a0'], Ground: ['Terra', '#c9a24f'], Flying: ['Volante', '#8f84e0'], Psychic: ['Psico', '#e9507c'], Bug: ['Coleottero', '#99aa22'], Rock: ['Roccia', '#ad9638'], Ghost: ['Spettro', '#6a5592'], Dragon: ['Drago', '#6638f0'], Dark: ['Buio', '#6d5848'], Steel: ['Acciaio', '#9a9ab8'], Fairy: ['Folletto', '#e48ec8'], Stellar: ['Astrale', '#44a8b8'] };
-const STATI = { brn: ['SCT', '#e5743a', 'è stato scottato'], par: ['PAR', '#d0a810', 'è paralizzato'], psn: ['VEL', '#9447a0', 'è stato avvelenato'], tox: ['VEL', '#7a2c86', 'è stato gravemente avvelenato'], slp: ['SON', '#7f8aa0', 'si è addormentato'], frz: ['CON', '#5cc6c6', 'è stato congelato'] };
-const STAT = { atk: 'Attacco', def: 'Difesa', spa: 'Attacco Speciale', spd: 'Difesa Speciale', spe: 'Velocità', accuracy: 'Precisione', evasion: 'Elusione' };
-// strumenti divisi per forza: quelli forti compaiono solo più in alto nella torre
-const STRUMENTI_BASE = ['Sitrus Berry', 'Lum Berry', 'Quick Claw', 'Shell Bell', 'Muscle Band', 'Wise Glasses', 'Scope Lens', 'Rocky Helmet', 'Heavy-Duty Boots', 'Leftovers'];
-const STRUMENTI_FORTI = ['Life Orb', 'Choice Scarf', 'Choice Band', 'Choice Specs', 'Focus Sash', 'Assault Vest', 'Expert Belt', 'Weakness Policy'];
-const STRUMENTI = STRUMENTI_BASE.concat(STRUMENTI_FORTI);
-const STRUMENTI_TIPO = { Normal: 'Silk Scarf', Fire: 'Charcoal', Water: 'Mystic Water', Electric: 'Magnet', Grass: 'Miracle Seed', Ice: 'Never-Melt Ice', Fighting: 'Black Belt', Poison: 'Poison Barb', Ground: 'Soft Sand', Flying: 'Sharp Beak', Psychic: 'Twisted Spoon', Bug: 'Silver Powder', Rock: 'Hard Stone', Ghost: 'Spell Tag', Dragon: 'Dragon Fang', Dark: 'Black Glasses', Steel: 'Metal Coat', Fairy: 'Fairy Feather' };
-// mosse di stato che vale la pena insegnare
-const STATO_UTILI = ['swordsdance', 'nastyplot', 'calmmind', 'dragondance', 'bulkup', 'quiverdance', 'shellsmash', 'irondefense', 'agility', 'coil', 'curse', 'recover', 'roost', 'slackoff', 'softboiled', 'moonlight', 'synthesis', 'morningsun', 'shoreup', 'wish', 'willowisp', 'thunderwave', 'toxic', 'spore', 'sleeppowder', 'hypnosis', 'yawn', 'leechseed', 'protect', 'substitute', 'reflect', 'lightscreen', 'stealthrock', 'spikes', 'toxicspikes', 'taunt', 'encore', 'trickroom', 'tailwind', 'bellydrum', 'growth', 'workup', 'honeclaws', 'rockpolish', 'tidyup', 'victorydance', 'filletaway'];
-const NOMI_ALLEN = ['Fabio', 'Giulia', 'Marta', 'Luca', 'Sara', 'Davide', 'Irene', 'Paolo', 'Elena', 'Nico', 'Chiara', 'Tommaso', 'Alice', 'Marco', 'Bianca', 'Rocco', 'Vera', 'Dario'];
-const CLASSI = ['youngster', 'lass', 'bugcatcher', 'hiker', 'camper', 'picnicker', 'beauty', 'blackbelt', 'birdkeeper', 'sailor', 'swimmerf', 'swimmer', 'psychicf', 'psychic', 'gentleman', 'scientist', 'worker', 'guitarist', 'fisherman', 'roughneck', 'pokemaniac', 'ruinmaniac', 'gardener', 'ninjaboy', 'parasollady', 'battlegirl'];
-// grafica di Pokémon Showdown (scaricata in img/ da tools/scarica-grafica.mjs)
-const RITRATTI = ['nurse', 'youngster', 'acetrainer', 'pokemonbreederf'];
-const ICONE_PNG = ['potion', 'revive', 'rare-candy', 'poke-ball', 'master-ball', 'tm-normal', 'leaf-stone'];
-const SFONDI = ['forest', 'beach', 'earthycave', 'darkmeadow', 'meadow', 'orasdesert', 'city', 'icecave', 'skypillar'];
 const SBLOCCHI = [
   { id: 'starter', nome: 'Una scelta in più del primo Pokémon', costo: 15, max: 2 },
   { id: 'pozioni', nome: '+1 Pozione a inizio scalata', costo: 10, max: 3 },
@@ -37,40 +16,8 @@ const SBLOCCHI = [
   { id: 'cambio', nome: '+1 nuova estrazione delle ricompense per scalata', costo: 20, max: 2 },
 ];
 
-const rnd = n => Math.floor(Math.random() * n);
-const pesca = a => a[rnd(a.length)];
-const mischia = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const VELOCE = location.search.includes('veloce');   // ?veloce: niente pause (per i test)
-const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
-const tipoHTML = t => `<span class="tipo" style="background:${(TIPI[t] || ['', '#777'])[1]}">${(TIPI[t] || [t])[0]}</span>`;
-// nomi italiani di mosse, strumenti e abilità (testi di Showdown); descrizioni in inglese dove manca la traduzione
-const TXT_IT = Dex.loadTextData('it'), TXT_EN = Dex.loadTextData();
-const nMossa = x => TXT_IT.Moves[toID(x)]?.name || Dex.moves.get(x).name;
-const nStrum = x => x ? TXT_IT.Items[toID(x)]?.name || Dex.items.get(x).name : '';
-const nAbil = x => TXT_IT.Abilities[toID(x)]?.name || Dex.abilities.get(x).name;
-const dMossa = x => TXT_IT.Moves[toID(x)]?.shortDesc || TXT_EN.Moves[toID(x)]?.shortDesc || '';
-const dStrum = x => TXT_IT.Items[toID(x)]?.shortDesc || TXT_EN.Items[toID(x)]?.shortDesc || '';
-const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
-
-// ---------- grafica ----------
-const spriteid = s => { const b = toID(s.baseSpecies); return (b === s.id ? b : b + '-' + toID(s.forme)).replace('greninja-bond', 'greninja'); };
-function sprite(specie) {
-  const s = Dex.species.get(specie), anim = MISURE[s.id]?.front;
-  return `img/sprites/${anim ? 'ani' : 'gen5'}/${spriteid(s)}.${anim ? 'gif' : 'png'}`;
-}
-const miniatura = (specie, cls = '') => `<span class="ritr ${cls}"><img src="${sprite(specie)}" alt="" loading="lazy"></span>`;
-function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 40x30, 12 per riga
-  const s = Dex.species.get(specie), n = ICONE[s.id] ?? s.num;
-  return `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
-}
-const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
-const iconaStrum = item => item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
-const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;
-const ritratto = n => `<img class="allen" src="img/sprites/trainers/${n}.png" alt="">`;
-const BALL = png('poke-ball');
 const sfondoMappa = (m = run ? run.mappa : 8) => SFONDI[Math.min(m, 8)];
-const testata = (titolo, sotto = '', dentro = '') => `<header class="testata" style="background-image:url(img/sprites/gen6bgs/bg-${sfondoMappa()}.jpg)">${dentro}<div class="tit"><h1>${titolo}</h1>${sotto ? `<p>${sotto}</p>` : ''}</div></header>`;
+const testata = (...a) => testataCon(sfondoMappa(), ...a);
 
 // ---------- salvataggi ----------
 const meta = Object.assign({ punti: 0, record: 0, scalate: 0, vittorie: 0, sb: {} }, JSON.parse(localStorage.getItem(CHIAVE_META) || '{}'));
@@ -92,8 +39,6 @@ const NOMI_MAPPE = ['Sentiero del Muschio', 'Costa Ventosa', 'Gole Rosse', 'Bosc
 const BOSS_LV = 6;   // posizione del Custode nella curva dei livelli
 
 // ---------- specie, livelli e squadre ----------
-const POOL = Object.keys(gen.randomSets).filter(id => { const s = Dex.species.get(id); return s.exists && !s.battleOnly; });
-const leggendario = s => s.tags.some(t => ['Restricted Legendary', 'Mythical', 'Sub-Legendary', 'Paradox', 'Ultra Beast'].includes(t));
 const TETTO_BST = [470, 485, 500, 520, 540, 600, 600, 600, 999];   // forza massima delle specie in ogni mappa
 function poolMappa(m = run.mappa) {
   return POOL.filter(id => { const s = Dex.species.get(id); return bst(s) <= TETTO_BST[Math.min(m, 8)] && (m >= 8 ? !s.tags.includes('Restricted Legendary') : !leggendario(s)); });
@@ -129,9 +74,9 @@ const livelloCattura = () => Math.max(3, livRif() - 1);   // come in Pokelike: d
 
 // ---------- schermata iniziale ----------
 const avanzamento = r => r.mappa >= 8 ? `Vetta (${r.boss || 0}/5)` : `${r.medaglie.length} medaglie`;
-function home() {
+export function home() {
   app.innerHTML = `
-    ${testata('Scalata', 'Otto mappe, otto Custodi, una Vetta', `<div class="eroi">${(run ? run.squadra.map(m => m.set.species) : ['venusaur', 'charizard', 'blastoise']).slice(0, 3).map(x => `<img src="${sprite(x)}" alt="">`).join('')}</div>`)}
+    ${testata('Scalata', 'Otto mappe, otto Custodi, una Vetta', `<div class="eroi">${(run ? run.squadra.map(m => m.set.species) : ['venusaur', 'charizard', 'blastoise']).slice(0, 3).map(x => `<img src="${sprite(x)}" alt="">`).join('')}</div><button id="modi">Modalità</button>`)}
     <p>Roguelite di lotte Pokémon. Attraversa 8 mappe a rami: scegli la strada tra lotte, catture, strumenti e insegnanti di mosse, batti il Custode di ogni mappa per la sua medaglia e affronta la Vetta. Se tutta la squadra va KO la scalata finisce, ma i punti restano.</p>
     <div class="riga"><span class="chip">Record: ${meta.recordTesto || '—'}</span><span class="chip">Scalate: ${meta.scalate}</span><span class="chip">Vette conquistate: ${meta.vittorie}</span><span class="chip">Punti: ${meta.punti}</span></div>
     <h2>${run ? 'Scalata in corso' : 'Nuova scalata'}</h2>
@@ -140,6 +85,7 @@ function home() {
     <div class="griglia">${SBLOCCHI.map(s => `<div class="card"><div>${s.nome}</div><div class="mu">Livello ${sb(s.id)}/${s.max}</div>
       <button data-sb="${s.id}" ${sb(s.id) >= s.max || meta.punti < s.costo ? 'disabled' : ''}>${sb(s.id) >= s.max ? 'Completo' : `Compra (${s.costo} punti)`}</button></div>`).join('')}</div>
     <p class="mu" style="margin-top:18px">Motore di lotta: <a href="https://github.com/smogon/pokemon-showdown" style="color:var(--ac)">Pokémon Showdown</a> (licenza MIT). Sprite, icone e animazioni: Pokémon Showdown. Gioco amatoriale non ufficiale. <a href="https://ciampaxxo.github.io/Pokerole-Companion-app/" style="color:var(--ac)">Master Pokérole</a></p>`;
+  $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita')));
   $('#cont')?.addEventListener('click', riprendi);
   $('#abb')?.addEventListener('click', () => { if (confirm('Abbandonare la scalata? Ricevi comunque i punti guadagnati.')) fine(false); });
   $('#nuova')?.addEventListener('click', sceltaStarter);
@@ -360,59 +306,7 @@ function creaAvversario(tipo) {
   return { tipo, info, team };
 }
 
-// ---------- IA avversaria ----------
-// abilità che annullano un tipo di mossa (l'abilità del nemico è visibile, come nei giochi recenti)
-const IMMUNE_ABIL = { levitate: 'Ground', eartheater: 'Ground', voltabsorb: 'Electric', lightningrod: 'Electric', motordrive: 'Electric', waterabsorb: 'Water', stormdrain: 'Water', dryskin: 'Water', flashfire: 'Fire', wellbakedbody: 'Fire', sapsipper: 'Grass' };
-function efficacia(tipoMossa, bersaglio) {
-  if (!Dex.getImmunity(tipoMossa, bersaglio)) return 0;
-  if (IMMUNE_ABIL[bersaglio.ability] === tipoMossa) return 0;
-  if (tipoMossa === 'Ground' && bersaglio.item === 'airballoon') return 0;
-  return Math.pow(2, Dex.getEffectiveness(tipoMossa, bersaglio));
-}
-function valutaMossa(poke, nemico, id) {
-  const m = Dex.moves.get(id);
-  if (m.category === 'Status') {
-    if (m.boosts && m.target === 'self') return Object.values(poke.boosts).some(b => b >= 2) ? 5 : 45;
-    if (m.status) return nemico.status ? 0 : 55;
-    if (m.heal || m.id === 'recover' || m.id === 'roost') return poke.hp / poke.maxhp < 0.5 ? 90 : 5;
-    return 30;
-  }
-  let bp = m.basePower || 60; if (m.multihit) bp *= Array.isArray(m.multihit) ? 3 : m.multihit;
-  const stab = poke.hasType(m.type) ? 1.5 : 1;
-  // statistiche memorizzate (senza eventi): chiamare getStat fuori dal turno manda in errore alcune abilità
-  const st = (p, k) => p.storedStats[k] * (p.boosts[k] >= 0 ? (2 + p.boosts[k]) / 2 : 2 / (2 - p.boosts[k]));
-  const att = m.category === 'Physical' ? st(poke, 'atk') / Math.max(1, st(nemico, 'def')) : st(poke, 'spa') / Math.max(1, st(nemico, 'spd'));
-  return bp * stab * efficacia(m.type, nemico) * att * (m.accuracy === true ? 1 : m.accuracy / 100);
-}
-function sceltaIA(battle) {
-  const side = battle.p2, req = side.activeRequest;
-  if (!req || req.wait) return null;
-  const foe = battle.p1.active[0];
-  if (req.forceSwitch) {
-    const vivi = req.side.pokemon.map((p, i) => ({ p: side.pokemon[i], i })).filter(x => !x.p.fainted && !x.p.isActive);
-    if (!vivi.length) return 'pass';
-    vivi.sort((a, b) => punteggioIngresso(b.p, foe) - punteggioIngresso(a.p, foe));
-    return 'switch ' + (vivi[0].i + 1);
-  }
-  const me = side.active[0], mosse = req.active[0].moves;
-  if (!foe || foe.fainted || !me) return "default";      // nessun bersaglio valutabile: sceglie il motore
-  let migliore = 0, top = -1;
-  mosse.forEach((mv, i) => { if (mv.disabled || mv.pp === 0) return; const v = valutaMossa(me, foe, mv.id) * (0.85 + Math.random() * 0.3); if (v > top) { top = v; migliore = i; } });
-  if (top < 0) return 'default';
-  const tera = req.active[0].canTerastallize && battle.p2.pokemon.filter(p => !p.fainted).length === 1 ? ' terastallize' : '';
-  return `move ${migliore + 1}${tera}`;
-}
-function punteggioIngresso(p, foe) {
-  if (!foe) return p.hp;
-  let v = p.hp / p.maxhp;
-  for (const t of foe.getTypes()) v -= efficacia(t, p) / 4;          // quanto subisce
-  for (const t of p.getTypes()) v += efficacia(t, foe) / 3;          // quanto fa
-  return v;
-}
-
 // ---------- lotta ----------
-const nomeDa = id => id.replace(/^p[12][a-z]?: /, '');
-const lato = id => id.startsWith('p1') ? 'mio' : 'nem';
 async function lotta(tipo) {
   const avv = creaAvversario(tipo);
   const inCampo = run.squadra.filter(m => m.hp > 0);
@@ -420,106 +314,12 @@ async function lotta(tipo) {
   battle.setPlayer('p1', { name: 'Tu', team: inCampo.map(m => m.set) });
   battle.p1.pokemon.forEach((p, i) => p.sethp(Math.max(1, Math.round(inCampo[i].hp * p.maxhp))));
   battle.setPlayer('p2', { name: avv.info.selvatico ? 'Selvatico' : avv.info.nome, team: avv.team });
-
-  const intro = avv.info.selvatico ? `Appare un ${esc(avv.team[0].name)} selvatico!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`;
-  let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
-  app.innerHTML = `
-    <div class="sfida">${avv.info.sprite ? ritratto(avv.info.sprite) : ''}<div><b>${esc(avv.info.selvatico ? NODI[tipo][1] : avv.info.titolo + ' ' + avv.info.nome)}</b><span class="mu">${esc(NOMI_MAPPE[run.mappa])}</span></div>
-      <div class="balls" id="contaNem"></div><button id="rapida"></button></div>
-    <div class="campo"><div class="battle" id="campo"></div></div>
-    <div class="log" id="log" role="log"></div>
-    <div id="comandi"></div>`;
-  const logEl = $('#log');
-  const scrivi = (t, cls = '') => { const p = document.createElement('p'); p.innerHTML = t; if (cls) p.className = cls; logEl.append(p); logEl.scrollTop = logEl.scrollHeight; };
-  scrivi(intro);
-  let koNem = 0;
-  const contaNemici = () => { $('#contaNem').innerHTML = avv.info.selvatico ? '' : avv.team.map((_, i) => `<span class="${i < avv.team.length - koNem ? '' : 'ko'}">${BALL}</span>`).join(''); };
-  contaNemici();
-
-  const nem = s => (lato(s) === 'nem' ? (avv.info.selvatico ? 'Il ' : 'Il nemico ') : '') + esc(nomeDa(s));
-  const nemm = s => nem(s).replace(/^Il /, 'il ');
-  const di = s => lato(s) === 'nem' ? 'del' + nem(s).slice(2) : 'di ' + esc(nomeDa(s));
-  // testo italiano di una riga del registro di Showdown
-  function testoDi(r) {
-    const a = r.split('|'), k = a[1];
-    if (k === 'switch' || k === 'drag') return lato(a[2]) === 'mio' ? `Vai, ${esc(nomeDa(a[2]))}!` : avv.info.selvatico ? '' : `${esc(avv.info.nome)} manda in campo ${esc(nomeDa(a[2]))}!`;
-    if (k === 'move') return `${nem(a[2])} usa <b>${esc(nMossa(a[3]))}</b>!`;
-    if (k === '-damage' || k === '-heal') {
-      const da = (a[4] || '').replace('[from] ', '').replace(/^(item|ability|move): /, '');
-      return da ? k === '-damage' ? `${nem(a[2])} è colpito da ${esc(traduci(da))}.` : `${nem(a[2])} recupera PS (${esc(traduci(da))}).` : '';
-    }
-    if (k === '-supereffective') return 'È superefficace!';
-    if (k === '-resisted') return 'Non è molto efficace…';
-    if (k === '-immune') return `Non ha effetto su ${nemm(a[2])}…`;
-    if (k === '-crit') return 'Brutto colpo!';
-    if (k === '-miss') return `${nem(a[3] || a[2])} evita l'attacco!`;
-    if (k === '-fail') return 'Ma non ha effetto!';
-    if (k === 'faint') return `${nem(a[2])} è esausto!`;
-    if (k === '-status') return `${nem(a[2])} ${STATI[a[3]] ? STATI[a[3]][2] : 'è ' + a[3]}!`;
-    if (k === '-curestatus') return `${nem(a[2])} è guarito.`;
-    if (k === '-boost' || k === '-unboost') return +a[4] ? `${STAT[a[3]] || a[3]} ${di(a[2])} ${k === '-boost' ? 'aumenta' : 'diminuisce'}${+a[4] > 1 ? ' molto' : ''}!` : '';
-    if (k === 'cant') return `${nem(a[2])} non riesce a muoversi${a[3] === 'slp' ? ': dorme' : a[3] === 'par' ? ': è paralizzato' : a[3] === 'frz' ? ': è congelato' : ''}!`;
-    if (k === '-terastallize') return `${nem(a[2])} si teracristallizza: tipo ${(TIPI[a[3]] || [a[3]])[0]}!`;
-    if (k === '-weather' && !r.includes('[upkeep]')) return { RainDance: 'Inizia a piovere.', SunnyDay: 'Il sole picchia forte.', Sandstorm: 'Si alza una tempesta di sabbia.', Snowscape: 'Inizia a nevicare.', none: 'Il tempo torna sereno.' }[a[2]] || '';
-    if (k === '-ability' && a[3]) return `Abilità ${esc(nAbil(a[3]))} ${di(a[2])}.`;
-    if (k === '-enditem' && !r.includes('[eat]')) return `${nem(a[2])} consuma ${esc(nStrum(a[3]))}.`;
-    if (k === '-activate' && a[2] && a[3]) return `${esc(traduci(a[3].replace(/^(move|ability|item): /, '')))} (${nemm(a[2])}).`;
-    return '';
-  }
-  function alTesto(r) {
-    const a = r.split('|');
-    if (a[1] === 'faint' && lato(a[2]) === 'nem') { koNem++; contaNemici(); }
-    if (a[1] === 'turn') scrivi(`Turno ${a[2]}`, 't');
-    const t = testoDi(r); if (t) scrivi(t);
-    return t;
-  }
-  const campo = VELOCE ? { mostra: async righe => righe.forEach(alTesto), chiudi() {}, velocita() {} } : creaCampo({ cornice: $('#campo'), sfondo: tipo === 'boss' && run.mappa < 8 ? 'elite4drake' : sfondoMappa(), nome: traduci, tipi: TIPI, alTesto, veloce: rapida });
-  const scriviRapida = () => { $('#rapida').textContent = rapida ? 'Velocità: rapida' : 'Velocità: normale'; };
-  scriviRapida();
-  $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
-
-  let letto = 0;
-  function riproduci() {
-    const righe = [];
-    for (; letto < battle.log.length; letto++) {
-      const r = battle.log[letto];
-      if (r.startsWith('|split|')) { righe.push(battle.log[letto + (r === '|split|p1' ? 1 : 2)]); letto += 2; }   // PS esatti per i tuoi, in percentuale per gli altri
-      else if (r) righe.push(r);
-    }
-    return campo.mostra(righe);
-  }
-
-  function comandi() {
-    const req = battle.p1.activeRequest, box = $('#comandi');
-    if (!req || req.wait) { box.innerHTML = ''; return; }
-    const squadra = (forzato) => `<div class="squadra">${battle.p1.pokemon.map((p, i) => `<button data-sw="${i + 1}" ${p.fainted || p.isActive ? 'disabled' : ''}>${iconaPoke(p.species.id)}<span><b>${esc(p.name)}</b><br><small>${p.fainted ? 'KO' : Math.round(p.hp / p.maxhp * 100) + '%'} · Lv ${p.level}</small></span></button>`).join('')}</div>${forzato ? '' : '<p><button id="annulla">Indietro</button></p>'}`;
-    if (req.forceSwitch) { box.innerHTML = '<b>Chi mandi in campo?</b>' + squadra(true); }
-    else {
-      const a = req.active[0], trap = a.trapped || a.maybeTrapped;
-      box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => { const mv = Dex.moves.get(m.id), col = (TIPI[mv.type] || ['', '#777'])[1];
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${m.disabled || m.pp === 0 ? 'disabled' : ''} title="${esc(dMossa(m.id))}"><b>${esc(nMossa(m.id))}</b><small>${(TIPI[mv.type] || [mv.type])[0]} · ${mv.category === 'Status' ? 'Stato' : mv.category === 'Physical' ? 'Fisico ' + mv.basePower : 'Speciale ' + mv.basePower} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${efficaciaTesto(mv, battle.p2.active[0]) ? ' · ' + efficaciaTesto(mv, battle.p2.active[0]) : ''}</small></button>`; }).join('')}</div>
-        <div class="riga" style="margin-top:8px">
-          <button id="cambia" ${trap || !battle.p1.pokemon.some(p => !p.fainted && !p.isActive) ? 'disabled' : ''}>Cambia Pokémon</button>
-          ${a.canTerastallize ? `<label class="chip"><input type="checkbox" id="tera"> Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})</label>` : ''}
-        </div>`;
-      box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => agisci(`move ${b.dataset.mv}${$('#tera')?.checked ? ' terastallize' : ''}`)));
-      $('#cambia').addEventListener('click', () => { box.innerHTML = '<b>Cambia con:</b>' + squadra(false); collegaCambi(); $('#annulla').addEventListener('click', comandi); });
-      return;
-    }
-    collegaCambi();
-    function collegaCambi() { box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => agisci('switch ' + b.dataset.sw))); }
-  }
-  async function turnoIA() { for (let i = 0; i < 4; i++) { const c = !battle.ended && !battle.p2.isChoiceDone() && sceltaIA(battle); if (!c) break; battle.choose('p2', c); } }
-  async function agisci(scelta) {
-    $('#comandi').innerHTML = '';
-    if (!battle.choose('p1', scelta)) { toast('Scelta non valida'); return comandi(); }
-    await turnoIA();
-    await riproduci();
-    if (battle.ended) return fineLotta();
-    await turnoIA(); await riproduci();
-    if (battle.ended) return fineLotta();
-    comandi();
-  }
+  const campo = apriLotta({
+    ritratto: avv.info.sprite, titolo: avv.info.selvatico ? NODI[tipo][1] : avv.info.titolo + ' ' + avv.info.nome, sotto: NOMI_MAPPE[run.mappa],
+    nome: avv.info.nome, selvatico: avv.info.selvatico, quanti: avv.team.length, sfondo: tipo === 'boss' && run.mappa < 8 ? 'elite4drake' : sfondoMappa(),
+    intro: avv.info.selvatico ? `Appare un ${esc(avv.team[0].name)} selvatico!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`,
+  });
+  const { scrivi } = campo;
   function fineLotta() {
     const vinto = battle.winner === 'Tu';
     battle.p1.pokemon.forEach(p => { const m = inCampo.find(x => x.set === p.set); if (m) m.hp = p.fainted ? 0 : p.hp / p.maxhp; });
@@ -546,15 +346,8 @@ async function lotta(tipo) {
     $('#avanti').addEventListener('click', () => { campo.chiudi(); ricompense(); });
   }
 
-  await turnoIA();
-  await riproduci();
-  comandi();
-}
-function traduci(s) { return { psn: 'veleno', tox: 'veleno', brn: 'scottatura', Sandstorm: 'tempesta di sabbia', confusion: 'confusione', 'Stealth Rock': 'Levitoroccia', Spikes: 'Punte', 'Life Orb': 'Assorbisfera', Leftovers: 'Avanzi', 'Rocky Helmet': 'Bitorzolelmo', Recoil: 'contraccolpo', recoil: 'contraccolpo', drain: 'assorbimento' }[s] || (TXT_IT.Items[toID(s)] || TXT_IT.Abilities[toID(s)] || TXT_IT.Moves[toID(s)])?.name || s; }
-function efficaciaTesto(mv, bersaglio) {
-  if (!bersaglio || mv.category === 'Status') return '';
-  const e = efficacia(mv.type, bersaglio);
-  return e === 0 ? 'nessun effetto' : e > 1 ? 'superefficace' : e < 1 ? 'poco efficace' : 'normale';
+  await conduci(battle, campo, async () => sceltaIA(battle));
+  fineLotta();
 }
 // ---------- ricompense ----------
 // selvatico: a volte si unisce a te · allenatore: premio piccolo · esperto e Custode: premio grande · leggendario: si unisce a te
@@ -717,6 +510,3 @@ function fine(vetta) {
     <p><button class="pri" id="ok">Torna al menu</button></p>`;
   $('#ok').addEventListener('click', home);
 }
-
-// ---------- avvio ----------
-home();
