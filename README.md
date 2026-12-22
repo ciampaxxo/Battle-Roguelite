@@ -30,6 +30,8 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `engine/showdown.js`: il simulatore di Pokémon Showdown compilato per il browser (licenza MIT, vedi `engine/LICENSE`). Contiene anche il generatore di set delle Random Battle e i testi italiani di mosse, strumenti e abilità.
 - `engine/mosse.json` e `engine/livelli.json`: per ogni specie, tutte le mosse imparabili in nona generazione e i livelli a cui le impara (0 = evolvendosi).
 - `avvio.js`: pagina iniziale con la scelta della modalità.
+- `app.js`: app installabile e pagina Impostazioni (installazione, sprite per giocare senza connessione, velocità delle animazioni, versione e aggiornamenti).
+- `sw.js`, `manifest.webmanifest`: fanno funzionare l'app installata. Il gioco (circa 10 MB) si salva alla prima apertura; gli sprite man mano che si vedono, o tutti insieme dalle Impostazioni. Con la connessione si apre sempre l'ultima versione, senza connessione quella salvata. Su `localhost` sono spenti: per provarli aprire `127.0.0.1`.
 - `gioco.js`: modalità Scalata (roguelite).
 - `linee.js`: stadi base, evoluzioni e livelli a cui avvengono.
 - `draft.js`: modalità Draft. Regole di Pokedraft (Fierik): ogni scelta è una su tre proposte a caso. Prima 6 Pokémon, poi abilità, 4 mosse, EV e IV, nature e strumenti; abilità e mosse sono casuali per qualsiasi Pokémon. Con il Teracristal attivo si sceglie anche il teratipo, tra tre a caso. Squadra e scelte dell'avversario restano segrete e si scoprono in lotta. Online le due draft vanno avanti insieme, senza aspettarsi (`draftInsieme`): dell'altro si vede solo quante scelte ha fatto. Ogni Pokémon proposto è shiny una volta su 4096 (`SHINY` in `comune.js`). Due giri su sei propongono anche un Paradosso o un'Ultracreatura. Lotte con le regole di nona generazione; prima di giocare si attivano a scelta abilità naturali invece che casuali, un leggendario garantito, un leggendario tra i più forti, Megaevoluzione, mosse Z, Dynamax e Teracristal (`REGOLE`). Il piano dei giri è lo stesso per i due giocatori. Contro il computer (al meglio di 3), in scalata (10 avversari, 2 vite) o con un amico online. I valori da regolare (`FASI`, `AVVERSARI`, `VITE`) sono in alto nel file.
@@ -41,8 +43,9 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `engine/sprite.js` e `img/`: misure degli sprite e tutta la grafica di Pokémon Showdown. Si rigenerano con `tools/scarica-grafica.mjs`.
 - `engine/testi.json` e `img/tipi/`: descrizioni italiane e icone dei tipi. Si rigenerano con `tools/testi-italiani.mjs`.
 - `img/volti/` e `img/sfocati/`: visi degli allenatori per la mappa e sfondi sfocati. Si rigenerano con `python3 tools/volti.py`.
-- `img/medaglie/` e icone dell'app: da [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
-- `tools/versione.mjs`: da lanciare prima di ogni pubblicazione, evita che i browser mescolino file vecchi e nuovi.
+- `img/medaglie/`: da [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
+- `tools/versione.mjs`: da lanciare prima di ogni pubblicazione. Aumenta il numero di versione (quello mostrato nelle Impostazioni), scrive la data e l'elenco dei file in `index.html` e `sw.js`, ed evita che i browser mescolino file vecchi e nuovi.
+- `tools/icone.mjs`: ridisegna le icone dell'app.
 - `LICENZE.md`: crediti e licenze.
 - `tools/build-engine.mjs`: rigenera `engine/`. Clona `smogon/pokemon-showdown`, esegui `npm ci` nella cartella del clone, poi `node tools/build-engine.mjs /percorso/del/clone`.
 

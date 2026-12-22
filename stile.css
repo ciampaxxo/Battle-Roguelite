@@ -275,3 +275,9 @@ input:not([type=checkbox]){font:inherit;color:var(--tx);background:var(--pan);bo
 #rete[hidden]{display:none}#rete span{flex:1 1 220px}#rete b{letter-spacing:.06em}
 .senza-rete #app{padding-bottom:120px}#app[inert]{opacity:.55}
 @media (max-width:480px){.schede:has(:nth-child(5)){width:100%;gap:2px}.schede:has(:nth-child(5)) button{flex:1 1 auto;padding:6px 4px;font-size:15px}}
+/* impostazioni e app installata */
+#impost{order:3}.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;align-items:start;padding-bottom:20px}
+.imp section{background:var(--pan);border-radius:var(--r);padding:14px 16px 16px}.imp h2{margin:0 0 8px}.imp p{margin:0 0 10px}.imp .riga{margin:0 0 12px}.imp section>:last-child{margin-bottom:0}.imp ol{margin:0 0 10px;padding-left:22px}.imp li{margin:4px 0}.imp .barra{margin-bottom:10px}.imp .schede{background:#0f1b22}
+.ripresa.app{margin:16px 0 0;padding:10px 12px}.ripresa.app img{border-radius:12px}
+@media (display-mode:standalone){html{overscroll-behavior-y:contain}}
+@supports (padding:env(safe-area-inset-left)){body{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}}

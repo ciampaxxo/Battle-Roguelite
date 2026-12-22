@@ -1,0 +1,101 @@
+// App installabile, aggiornamenti e pagina Impostazioni.
+import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
+
+const META = document.querySelector('meta[name=versione]');
+export const VERSIONE = META.content;
+const GRAFICA = 'battle-roguelite-grafica-1';      // la stessa di sw.js
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const aperta = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;      // stiamo già usando l'app installata
+let uscita = '';      // versione più nuova già pubblicata mentre il gioco era aperto
+
+// ---------- installazione ----------
+/** Il browser dice se il gioco si può installare: l'evento arriva presto, lo tiene da parte index.html. */
+async function installa() {
+  const invito = window.invitoApp; if (!invito) return impostazioni();
+  invito.prompt(); const { outcome } = await invito.userChoice; window.invitoApp = null;
+  if (outcome === 'accepted') toast('Installazione avviata: tra poco trovi Roguelite tra le tue app'); ridisegna();
+}
+const INVITO = 'Si apre a schermo intero, come le altre app, e funziona anche senza connessione.';
+/** Striscia della pagina iniziale: una nuova versione da caricare, altrimenti l'invito a installare. */
+export const strisciaApp = () => uscita ? striscia(`È uscita la versione ${esc(uscita)}`, 'Stai ancora usando la ' + VERSIONE, 'aggiorna', 'Aggiorna')
+  : aperta() || !window.invitoApp && !IOS ? '' : striscia('Installa l\'app', INVITO, 'installa', IOS ? 'Come si fa' : 'Installa');
+const striscia = (titolo, testo, id, pulsante) => `<div class="ripresa app"><img src="icon-192.png" alt="" width="48" height="48"><span class="chi"><b>${titolo}</b><small>${testo}</small></span><button class="pri" id="${id}">${pulsante}</button></div>`;
+export function ascoltaApp() {
+  $('#installa')?.addEventListener('click', installa); $('#aggiorna')?.addEventListener('click', () => location.reload());
+}
+function ridisegna() { if ($('#m-rogue')) dispatchEvent(new Event('modalita')); else if ($('#imp')) impostazioni(); }
+addEventListener('installabile', ridisegna);
+addEventListener('appinstalled', () => { window.invitoApp = null; ridisegna(); });
+
+// ---------- aggiornamenti ----------
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') {      // su localhost no: durante lo sviluppo i file cambiano di continuo
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.versione) nuova(e.data.versione); });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    let ultima = Date.now();      // l'app può restare aperta per giorni: tornandoci si guarda se è uscito qualcosa
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultima > 18e5) { ultima = Date.now(); reg.update().catch(() => {}); } });
+  }).catch(() => {});
+}
+const numero = v => { const [a, b] = v.split('.').map(Number); return a * 1e4 + b; };
+function nuova(v) {
+  if (numero(v) <= numero(uscita || VERSIONE)) return;
+  uscita = v; ridisegna(); if (!$('#m-rogue') && !$('#imp')) toast(`È uscita la versione ${v}: la carichi dalla pagina iniziale`);
+}
+async function controlla() {
+  try {
+    const v = /name="versione" content="([^"]*)"/.exec(await (await fetch('./?diretto', { cache: 'no-store' })).text())?.[1];
+    if (v && numero(v) > numero(VERSIONE)) nuova(v); else toast('Hai già l\'ultima versione');
+  } catch { toast('Sei senza connessione: riprova più tardi'); }
+}
+
+// ---------- sprite per giocare senza connessione ----------
+let scarico = null;      // { fatti } mentre si scaricano: si va avanti anche cambiando pagina
+const daAvere = async () => { const { byte, file } = await (await fetch('engine/grafica.json')).json(); return { byte, tutti: Object.entries(file).flatMap(([d, l]) => l.map(x => `${d}/${x}`)) }; };
+async function mancanti() {
+  const { byte, tutti } = await daAvere(), base = new URL('./', location).href, ho = new Set((await (await caches.open(GRAFICA)).keys()).map(r => r.url.slice(base.length)));
+  return { byte, tutti, no: tutti.filter(f => !ho.has(f)) };
+}
+async function scarica() {
+  const io = scarico = { fatti: 0, stop: false }; navigator.storage?.persist?.().catch(() => {});      // chiede al browser di non cancellarli da solo
+  let errore = '';
+  try {
+    const { tutti, no } = await mancanti(), c = await caches.open(GRAFICA); io.totale = tutti.length; io.fatti = tutti.length - no.length; mostraSprite();
+    const uno = async f => { for (let k = 0; ; k++) try { const r = await fetch(f + '?diretto'); if (!r.ok) throw new Error(r.status); return await c.put(f, r); } catch (e) { if (k === 3 || e.name === 'QuotaExceededError') throw e; await new Promise(s => setTimeout(s, 800 * 2 ** k)); } };
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let f; !io.stop && (f = no.shift());) { try { await uno(f); } catch (e) { io.stop = true; throw e; } io.fatti++; mostraSprite(); } }));
+  } catch (e) { errore = e.name === 'QuotaExceededError' ? 'Non c\'è abbastanza spazio sul dispositivo.' : 'La connessione si è interrotta. Quelli già scaricati restano: puoi riprendere da qui.'; }
+  if (scarico === io) scarico = null; mostraSprite(errore);
+}
+let ultimaMostra = 0;
+async function mostraSprite(errore = '') {
+  const e = $('#sprite'); if (!e) return;
+  if (scarico && $('#sprite .barra')) { $('#sprite .barra i').style.width = scarico.fatti / scarico.totale * 100 + '%'; $('#quanti').textContent = `Scaricati ${scarico.fatti} di ${scarico.totale}`; return; }
+  if (scarico) {
+    e.innerHTML = `<p id="quanti" role="status">Scaricati ${scarico.fatti} di ${scarico.totale || '…'}</p><span class="barra"><i style="width:${scarico.fatti / (scarico.totale || 1) * 100}%"></i></span><p class="mu">Puoi continuare a giocare: lo scaricamento va avanti finché il gioco resta aperto.</p><div class="riga"><button id="ferma">Interrompi</button></div>`;
+    return $('#ferma').addEventListener('click', () => { scarico.stop = true; });
+  }
+  const giro = ++ultimaMostra, { byte, tutti, no } = await mancanti().catch(() => ({ tutti: [], no: [] })); if (giro !== ultimaMostra || !$('#sprite')) return;
+  const mega = Math.round(byte / 1e6 * no.length / tutti.length), ho = tutti.length - no.length;
+  e.innerHTML = !tutti.length ? '<p class="mu">Ora non riesco a controllare gli sprite scaricati.</p>' : `${errore ? `<p class="errore" role="alert">${errore}</p>` : ''}<p>${no.length ? `Gli sprite dei Pokémon si salvano man mano che li incontri: ne hai ${ho} su ${tutti.length}. Senza connessione, al posto degli altri vedi un Sostituto.` : `Hai tutti i ${tutti.length} sprite: puoi giocare ovunque.`}</p>
+    <div class="riga">${no.length ? `<button class="pri" id="scarica">Scarica ${ho > 20 ? 'gli altri' : 'tutti gli sprite'} (${mega} MB)</button>` : ''}${ho > 20 ? '<button class="lieve" id="svuota">Libera spazio</button>' : ''}</div>`;
+  $('#scarica')?.addEventListener('click', scarica);
+  $('#svuota')?.addEventListener('click', async () => { if (!confirm('Cancellare gli sprite scaricati da questo dispositivo? I progressi restano, e con la connessione tornano da soli.')) return; await caches.delete(GRAFICA); mostraSprite(); });
+}
+
+// ---------- impostazioni ----------
+export function impostazioni() {
+  const rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
+  const guida = aperta() ? '<p>Stai usando l\'app installata.</p>'
+    : window.invitoApp ? `<p>${INVITO}</p><div class="riga"><button class="pri" id="installa">Installa</button></div>`
+    : IOS ? `<p>${INVITO}</p><ol><li>Apri questa pagina con Safari.</li><li>Tocca <b>Condividi</b>, il quadrato con la freccia in su. Se non c\'è, è nel menu con i tre puntini.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li></ol><p class="mu">Su iPhone e iPad l'app installata tiene i progressi separati da Safari: lì si ricomincia da zero.</p>`
+    : `<p>${INVITO}</p><p>Apri il menu del browser (Chrome o Edge) e scegli <b>Installa</b> o <b>Aggiungi a schermata Home</b>. Con Safari su Mac: <b>Condividi</b>, poi <b>Aggiungi al Dock</b>.</p><p class="mu">Se l'hai già installata, la trovi tra le tue app.</p>`;
+  app.innerHTML = `${testataCon('skypillar', 'Impostazioni', '', '<button id="modi" class="ind">Modalità</button>')}
+    <div class="imp" id="imp">
+      <section><h2>App</h2>${guida}</section>
+      <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo gli sprite scaricati…</p></div><p class="mu">Solo la draft con un amico ha sempre bisogno della connessione.</p></section>
+      <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
+      <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
+    </div>`;
+  scrollTo(0, 0); ascoltaApp();
+  if ('caches' in window) mostraSprite(); else $('#sprite').innerHTML = '<p class="mu">Questo browser non può salvare gli sprite.</p>';
+  $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita'))); $('#controlla')?.addEventListener('click', controlla);
+  app.querySelectorAll('[data-rap]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(CHIAVE_RAPIDA, b.dataset.rap); app.querySelectorAll('[data-rap]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+}

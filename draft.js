@@ -548,7 +548,7 @@ function menuOnline(codice = '', errore = '') {
 }
 export async function entraDaLink(c) { const codice = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (!await rientra(codice)) menuOnline(codice); }
 const nomeSicuro = (x, d) => (typeof x === 'string' && x.replace(/[|<>\n]/g, '').trim().slice(0, 14)) || d;
-const DIVERSE = 'Tu e il tuo amico avete due versioni diverse del gioco. Ricaricate tutti e due la pagina e riprovate.';
+const DIVERSE = 'Tu e il tuo amico avete due versioni diverse del gioco. Chiudetelo e riapritelo tutti e due, o ricaricate la pagina, e riprovate.';
 const nuovaOnline = (codice, serie, regole, nomi) => ({ modo: 'online', codice, regole, conTera: !!regole.tera, serie, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI), parti: null, lotta: null });
 async function crea(n, nome) {
   lascia(); const s = sessione, P = nuovaOnline(nuovoCodice(), n, { ...meta.regole }, [nome, null]);
@@ -576,7 +576,7 @@ async function stanza(P) {
       caduta: () => { if (valido()) finita ? avvisoRete(`${esc(P.nomi[1])} ha lasciato la stanza.`) : manca(); },
       stato: x => {
         if (!valido()) return;
-        if (x === 'versione') return toast('Il tuo amico ha una versione vecchia del gioco: digli di ricaricare la pagina');
+        if (x === 'versione') return toast('Il tuo amico ha una versione vecchia del gioco: digli di chiuderlo e riaprirlo, o di ricaricare la pagina');
         if (x === 'aperta') aperta = true;
         const e = $('#stato'); if (e && !P.nomi[1]) e.textContent = x === 'aperta' ? 'Stanza aperta. In attesa del tuo amico…' : aperta ? 'Riapro la stanza…' : 'Il servizio per farvi incontrare non risponde: riprovo da solo…';
       },
