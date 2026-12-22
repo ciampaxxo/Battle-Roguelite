@@ -56,9 +56,9 @@ export const bst = sp => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
 
 // ---------- grafica ----------
 export const spriteid = s => { const b = toID(s.baseSpecies); return (b === s.id ? b : b + '-' + toID(s.forme)).replace('greninja-bond', 'greninja').replace('rockruff-dusk', 'rockruff'); };
-export function sprite(specie) {
+export function sprite(specie, shiny) {
   const s = Dex.species.get(specie), anim = MISURE[s.id]?.front;
-  return `img/sprites/${anim ? 'ani' : 'gen5'}/${spriteid(s)}.${anim ? 'gif' : 'png'}`;
+  return `img/sprites/${anim ? 'ani' : 'gen5'}${shiny ? '-shiny' : ''}/${spriteid(s)}.${anim ? 'gif' : 'png'}`;
 }
 export const miniatura = (specie, cls = '') => `<span class="ritr ${cls}"><img src="${sprite(specie)}" alt="" loading="lazy"></span>`;
 export function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 40x30, 12 per riga
@@ -91,11 +91,11 @@ export const mossaMini = id => { const mv = Dex.moves.get(id); return `<span cla
 /** Una mossa intera: nome, tipo, categoria, precisione, descrizione. corta: senza descrizione. */
 export const cartaMossa = (id, attr = '', { corta = false, cls = '' } = {}) => { const mv = Dex.moves.get(id); return `<${attr.startsWith('data-dim') ? 'button' : 'div'} class="card mossa ${attr ? 'click' : ''} ${cls}" style="--t:${coloreTipo(mv.type)}" ${attr} ${attr ? TOCCO : ''}><div class="riga-n">${tipoIco(mv.type)}<b class="nome">${esc(nMossa(id))}</b></div><div class="dett">${catMossa(mv)}${mv.accuracy === true ? '' : ' · Prec ' + mv.accuracy}${corta ? '' : ` · ${mv.pp * 1.6 | 0} PP${testoEffetti(effettiMossa(id)).map(t => ' · ' + t).join('')}`}</div>${corta ? '' : `<div class="mu">${esc(dMossa(id))}</div>`}</${attr.startsWith('data-dim') ? 'button' : 'div'}>`; };
 /** Scheda di un Pokémon, uguale in tutte le schermate: si mostra solo quello che viene passato. */
-export function cartaPoke({ specie, lv, hp, stat, max, mosse, abil, strum, natura, extra = '', attr = '', cls = '' }) {
+export function cartaPoke({ specie, shiny, lv, hp, stat, max, mosse, abil, strum, natura, extra = '', attr = '', cls = '' }) {
   const s = Dex.species.get(specie), [a, b = a] = s.types.map(coloreTipo);
-  return `<div class="card pk ${attr ? 'click' : ''} ${cls}" style="--t:${a};--t2:${b}" ${attr} ${attr ? TOCCO : ''}>
-    <div class="testa-pk"><span class="ritr"><img src="${sprite(s.id)}" alt="" loading="lazy"></span>
-      <div class="dati"><div class="nome">${esc(s.name)}${lv ? ` <span class="lv">Lv ${lv}</span>` : ''}</div><div class="tipi">${s.types.map(tipoHTML).join('')}</div>${hp === undefined ? '' : barraPS(hp)}</div></div>
+  return `<div class="card pk ${attr ? 'click' : ''} ${shiny ? 'shiny' : ''} ${cls}" style="--t:${a};--t2:${b}" ${attr} ${attr ? TOCCO : ''}>
+    <div class="testa-pk"><span class="ritr"><img src="${sprite(s.id, shiny)}" alt="" loading="lazy"></span>
+      <div class="dati"><div class="nome">${esc(s.name)}${shiny ? ' <span class="et-shiny">Shiny</span>' : ''}${lv ? ` <span class="lv">Lv ${lv}</span>` : ''}</div><div class="tipi">${s.types.map(tipoHTML).join('')}</div>${hp === undefined ? '' : barraPS(hp)}</div></div>
     ${stat ? statHTML(stat, max) : ''}${mosse?.length ? `<div class="mvs">${mosse.map(mossaMini).join('')}</div>` : ''}
     ${abil || strum ? `<div class="righe">${abil ? `<span title="${esc(dAbil(abil))}"><small>Abilità</small>${esc(nAbil(abil))}${natura ? ' · ' + natura : ''}</span>` : ''}${strum ? `<span title="${esc(dStrum(strum))}"><small>Strumento</small>${iconaStrum(strum)}${esc(nStrum(strum))}</span>` : ''}</div>` : ''}${extra}</div>`;
 }

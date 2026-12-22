@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { Dex, Teams } from '../engine/showdown.js';
-import { LINEE } from '../linee.js';
+import { LINEE, forza } from '../linee.js';
 const BASE = 'https://play.pokemonshowdown.com/', client = process.argv[2];
 const mancanti = [];
 async function prendi(url, file, facoltativo) {
@@ -33,6 +33,7 @@ for (const id of LINEE) specie.add(Dex.species.get(id));      // Scalata: forme 
 for (const x of Dex.species.all()) if (x.isNonstandard === 'Past' && (x.isMega && !x.tags.includes('Restricted Legendary') || x.tags.includes('Ultra Beast') && !/^Necrozma/.test(x.name))) { specie.add(x); specie.add(Dex.species.get(x.changesFrom || x.baseSpecies)); }
 const spriteid = s => { const b = Dex.toID(s.baseSpecies), f = b === s.id ? '' : '-' + Dex.toID(s.forme); return ({ 'greninja-bond': 'greninja', 'rockruff-dusk': 'rockruff' })[b + f] || b + f; };
 const mini = (await leggi('data/pokedex-mini.js', [])).BattlePokemonSprites;
+const conMega = new Set([...specie].filter(s => s.isMega).map(s => s.baseSpecies));
 const misure = { substitute: mini.substitute }, lavori = [];
 for (const s of specie) {
   const d = mini[s.id], id = spriteid(s), m = misure[s.id] = { num: s.num };
@@ -40,6 +41,9 @@ for (const s of specie) {
     const v = d?.[lato + f], nome = id + (f ? '-f' : '');
     if (v) lavori.push(async () => { if (await prendi(`sprites/ani${dir}/${nome}.gif`, `img/sprites/ani${dir}/${nome}.gif`)) m[lato + f] = { w: v.w, h: v.h }; else if (!f) await prendi(`sprites/gen5${dir}/${nome}.png`, `img/sprites/gen5${dir}/${nome}.png`); });
     else if (!f) lavori.push(() => prendi(`sprites/gen5${dir}/${nome}.png`, `img/sprites/gen5${dir}/${nome}.png`));
+    // shiny: solo per le specie che possono uscire nella draft
+    const cr = v ? `ani${dir}-shiny/${nome}.gif` : `gen5${dir}-shiny/${nome}.png`;
+    if ((forza(s.id) > 400 || conMega.has(s.baseSpecies)) && (v || !f)) lavori.push(() => prendi('sprites/' + cr, 'img/sprites/' + cr));
   }
 }
 lavori.push(() => prendi('sprites/ani/substitute.gif', 'img/sprites/ani/substitute.gif'), () => prendi('sprites/ani-back/substitute.gif', 'img/sprites/ani-back/substitute.gif'));
