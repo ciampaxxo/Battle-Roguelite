@@ -9,7 +9,8 @@ export const Formats = [
 	{
 		name: '[Gen 9] Roguelite Singles',
 		mod: 'gen9',
-		ruleset: ['HP Percentage Mod', 'Cancel Mod'],
+		// come Anything Goes, senza i controlli sulle squadre: tutto è permesso
+		ruleset: ['HP Percentage Mod', 'Cancel Mod', 'Endless Battle Clause'],
 	},
 	{
 		// usato solo per generare set casuali (RandomTeams.randomSet)

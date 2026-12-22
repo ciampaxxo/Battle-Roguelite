@@ -141,6 +141,7 @@ export function apriLotta(info) {
     const a = r.split('|'), k = a[1];
     if (k === 'switch' || k === 'drag') return lato(a[2]) === 'mio' ? `Vai, ${esc(nomeDa(a[2]))}!` : info.selvatico ? '' : `${esc(info.nome)} manda in campo ${esc(nomeDa(a[2]))}!`;
     if (k === 'move') return `${nem(a[2])} usa <b>${esc(nMossa(a[3]))}</b>!`;
+    if (a.includes('[silent]')) return '';      // cambi di PS del Dynamax: li mostra già la barra
     if (k === '-damage' || k === '-heal') {
       const da = (a[4] || '').replace('[from] ', '').replace(/^(item|ability|move): /, '');
       return da ? k === '-damage' ? `${nem(a[2])} è colpito da ${esc(traduci(da))}.` : `${nem(a[2])} recupera PS (${esc(traduci(da))}).` : '';
@@ -156,6 +157,10 @@ export function apriLotta(info) {
     if (k === '-curestatus') return `${nem(a[2])} è guarito.`;
     if (k === '-boost' || k === '-unboost') return +a[4] ? `${STAT[a[3]] || esc(a[3])} ${di(a[2])} ${k === '-boost' ? 'aumenta' : 'diminuisce'}${+a[4] > 1 ? ' molto' : ''}!` : '';
     if (k === 'cant') return `${nem(a[2])} non riesce a muoversi${a[3] === 'slp' ? ': dorme' : a[3] === 'par' ? ': è paralizzato' : a[3] === 'frz' ? ': è congelato' : ''}!`;
+    if (k === '-mega') return `${nem(a[2])} si megaevolve!`;
+    if (k === '-zpower') return `${nem(a[2])} sprigiona il Potere Z!`;
+    if (k === '-start' && a[3] === 'Dynamax') return `${nem(a[2])} si dynamaxizza!`;
+    if (k === '-end' && a[3] === 'Dynamax') return `${nem(a[2])} torna alla sua forma normale.`;
     if (k === '-terastallize') return `${nem(a[2])} si teracristallizza: tipo ${(TIPI[a[3]] || [a[3]])[0]}!`;
     if (k === '-weather' && !r.includes('[upkeep]')) return { RainDance: 'Inizia a piovere.', SunnyDay: 'Il sole picchia forte.', Sandstorm: 'Si alza una tempesta di sabbia.', Snowscape: 'Inizia a nevicare.', none: 'Il tempo torna sereno.' }[a[2]] || '';
     if (k === '-ability' && a[3]) return `Abilità ${esc(nAbil(a[3]))} ${di(a[2])}.`;
@@ -186,15 +191,24 @@ export function apriLotta(info) {
     const collega = () => box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => scegli('switch ' + b.dataset.sw)));
     if (req.forceSwitch) { box.innerHTML = '<b>Chi mandi in campo?</b>' + elenco(true); return collega(); }
     const a = req.active[0], trap = a.trapped || a.maybeTrapped;
+    // potenziamenti disponibili in questo turno: se ne può usare uno alla volta
+    const POT = [['mega', a.canMegaEvo, 'Megaevoluzione'], ['zmove', a.canZMove, 'Mossa Z'], ['dynamax', a.canDynamax, 'Dynamax'], ['terastallize', a.canTerastallize, `Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})`]].filter(x => x[1]);
+    let pot = '';
     const menu = () => {
-      box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => { const mv = Dex.moves.get(m.id), col = (TIPI[mv.type] || ['', '#777'])[1], ef = efficaciaTesto(mv, nemico);
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${m.disabled || m.pp === 0 ? 'disabled' : ''} title="${esc(dMossa(m.id))}"><b>${esc(nMossa(m.id))}</b><small>${(TIPI[mv.type] || [mv.type])[0]} · ${mv.category === 'Status' ? 'Stato' : mv.category === 'Physical' ? 'Fisico ' + mv.basePower : 'Speciale ' + mv.basePower} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${ef ? ' · ' + ef : ''}</small></button>`; }).join('')}</div>
+      const max = a.maxMoves && (pot === 'dynamax' || !a.canDynamax) ? a.maxMoves.maxMoves : null;
+      box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => {
+        const base = Dex.moves.get(m.id), z = pot === 'zmove' ? a.canZMove[i] : null; let mv = base, nome = nMossa(m.id), forza = base.basePower, tipo = base.type;
+        if (z) { nome = z.move.startsWith('Z-') ? 'Z ' + nome : nMossa(z.move); if (base.category !== 'Status') forza = Dex.moves.get(z.move).basePower > 1 ? Dex.moves.get(z.move).basePower : base.zMove?.basePower || forza; }
+        if (max?.[i]) { mv = Dex.moves.get(max[i].move); nome = nMossa(mv.id); if (base.category !== 'Status') { forza = base.maxMove?.basePower || forza; tipo = mv.type; } }
+        const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(base, nemico), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc(dMossa(mv.id))}"><b>${esc(nome)}</b><small>${(TIPI[tipo] || [tipo])[0]} · ${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + forza} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}${ef ? ' · ' + ef : ''}</small></button>`; }).join('')}</div>
         <div class="riga" style="margin-top:8px">
           <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo) ? 'disabled' : ''}>Cambia Pokémon</button>
-          ${a.canTerastallize ? `<label class="chip"><input type="checkbox" id="tera"> Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})</label>` : ''}
+          ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
           ${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
         </div>`;
-      box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => scegli(`move ${b.dataset.mv}${$('#tera')?.checked ? ' terastallize' : ''}`)));
+      box.querySelectorAll('[data-pot]').forEach(b => b.addEventListener('click', () => { pot = pot === b.dataset.pot ? '' : b.dataset.pot; menu(); }));
+      box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => scegli(`move ${b.dataset.mv}${pot ? ' ' + pot : ''}`)));
       $('#cambia').addEventListener('click', () => { box.innerHTML = '<b>Cambia con:</b>' + elenco(false); collega(); $('#annulla').addEventListener('click', menu); });
       $('#resa')?.addEventListener('click', () => { if (confirm('Vuoi arrenderti? Perdi questa lotta.')) scegli('resa'); });
     };

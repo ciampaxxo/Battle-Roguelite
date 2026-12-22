@@ -27,6 +27,8 @@ for (const id of Object.keys(gen.randomSets)) {
   const s = Dex.species.get(id), b = Dex.species.get(s.baseSpecies);
   for (const n of [s.name, b.name, ...(b.otherFormes || [])]) { const x = Dex.species.get(n); if (!x.isMega && !x.isPrimal && !/Gmax|Totem|Starter|Eternamax|^Pikachu-/.test(x.name)) specie.add(x); }
 }
+// Draft: Ultracreature e Megaevoluzioni classiche con le loro specie
+for (const x of Dex.species.all()) if (x.isNonstandard === 'Past' && (x.isMega && !x.tags.includes('Restricted Legendary') || x.tags.includes('Ultra Beast') && !/^Necrozma/.test(x.name))) { specie.add(x); specie.add(Dex.species.get(x.changesFrom || x.baseSpecies)); }
 const spriteid = s => { const b = Dex.toID(s.baseSpecies), f = b === s.id ? '' : '-' + Dex.toID(s.forme); return ({ 'greninja-bond': 'greninja' })[b + f] || b + f; };
 const mini = (await leggi('data/pokedex-mini.js', [])).BattlePokemonSprites;
 const misure = { substitute: mini.substitute }, lavori = [];
