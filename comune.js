@@ -105,20 +105,63 @@ export function efficacia(tipoMossa, bersaglio) {
   if (tipoMossa === 'Ground' && bersaglio.item === 'airballoon') return 0;
   return Math.pow(2, Dex.getEffectiveness(tipoMossa, bersaglio));
 }
+/** Tipo con cui la mossa parte in questo momento, chiesto al motore: cambia con abilità (Pellecielo…), meteo, campo, Teracristal e specie. */
+export function tipoVero(poke, id) {
+  const b = poke.battle, m = b.dex.getActiveMove(id), foe = poke.side.foe.active[0];
+  try { b.singleEvent('ModifyType', m, null, poke, foe, m, m); b.runEvent('ModifyType', poke, foe, m, m); } catch (e) { console.warn(e); return Dex.moves.get(id).type; }
+  return m.type;
+}
+/** Quello che serve sapere del proprio Pokémon per i suggerimenti: tipo reale delle mosse e se colpisce gli Spettro. */
+export const miei = side => { const p = side.active[0]; return p && { tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), spettri: p.hasAbility(['scrappy', 'mindseye']) }; };
+const dannoFisso = m => !!(m.damage || m.damageCallback || m.ohko);      // conta solo l'immunità, non la debolezza
+/** Efficacia di una mossa precisa. tipo: quello reale; spettri: Normale e Lotta colpiscono anche gli Spettro. */
+export function efficaciaMossa(m, bersaglio, tipo = m.type, spettri = false) {
+  let types = bersaglio.getTypes ? bersaglio.getTypes() : bersaglio.types;
+  if (m.ohko === 'Ice' && types.includes('Ice')) return 0;
+  if (spettri && (tipo === 'Normal' || tipo === 'Fighting')) types = types.filter(t => t !== 'Ghost');
+  const visto = { types, ability: bersaglio.ability, item: bersaglio.item };
+  if (dannoFisso(m)) return efficacia(tipo, { ...visto, ability: visto.ability === 'wonderguard' ? '' : visto.ability }) ? 1 : 0;
+  let e = efficacia(tipo, visto);
+  if (e && m.id === 'freezedry' && types.includes('Water')) e *= 2 / Math.pow(2, Dex.getEffectiveness(tipo, 'Water'));
+  if (e && m.id === 'flyingpress') e *= Math.pow(2, Dex.getEffectiveness('Flying', types));
+  return e;
+}
+/** Mosse che adesso fallirebbero di sicuro: il computer non le usa. */
+function fallirebbe(p, foe, m) {
+  const f = p.battle.field, lato = m.target === 'foeSide' ? foe.side : p.side, cond = m.sideCondition && lato.sideConditions[m.sideCondition];
+  if (['fakeout', 'firstimpression'].includes(m.id)) return p.activeMoveActions > 0;
+  if (m.id === 'dreameater') return foe.status !== 'slp' && foe.ability !== 'comatose';
+  if (m.id === 'snore' || m.id === 'sleeptalk') return p.status !== 'slp' && p.ability !== 'comatose';
+  if (m.id === 'burnup') return !p.hasType('Fire');
+  if (m.id === 'doubleshock') return !p.hasType('Electric');
+  if (m.id === 'steelroller') return !f.terrain;
+  if (m.id === 'lastresort') return p.moveSlots.length < 2 || p.moveSlots.some(x => x.id !== m.id && !x.used);
+  if (m.id === 'fling') return !p.item;
+  if (m.id === 'auroraveil' && !f.isWeather(['hail', 'snowscape'])) return true;
+  if (m.id === 'substitute') return p.hp <= p.maxhp / 4 || !!p.volatiles.substitute;
+  if (cond) return !m.condition?.onSideRestart || cond.layers >= (m.id === 'toxicspikes' ? 2 : 3);
+  if (m.weather && f.isWeather(m.weather) || m.terrain && f.isTerrain(m.terrain)) return true;
+  if (m.category !== 'Status') return false;
+  if (m.volatileStatus && !m.stallingMove && (m.target === 'self' ? p : foe).volatiles[m.volatileStatus]) return true;
+  if (m.target !== 'normal') return false;
+  if (m.flags.powder && (!Dex.getImmunity('powder', foe) || foe.ability === 'overcoat')) return true;
+  return !!m.status && (!!foe.status || !Dex.getImmunity(m.status, foe) || m.id === 'thunderwave' && !Dex.getImmunity('Electric', foe));
+}
 export function valutaMossa(poke, nemico, id) {
   const m = Dex.moves.get(id);
+  if (poke.isActive && fallirebbe(poke, nemico, m)) return 0;
   if (m.category === 'Status') {
     if (m.boosts && m.target === 'self') return Object.values(poke.boosts).some(b => b >= 2) ? 5 : 45;
     if (m.status) return nemico.status ? 0 : 55;
     if (m.heal || m.id === 'recover' || m.id === 'roost') return poke.hp / poke.maxhp < 0.5 ? 90 : 5;
     return 30;
   }
-  let bp = m.basePower || 60; if (m.multihit) bp *= Array.isArray(m.multihit) ? 3 : m.multihit;
-  const stab = poke.hasType(m.type) ? 1.5 : 1;
+  let bp = m.basePower > 1 ? m.basePower : 60; if (m.multihit) bp *= Array.isArray(m.multihit) ? 3 : m.multihit;
+  const tipo = tipoVero(poke, id), stab = poke.hasType(tipo) && !dannoFisso(m) ? 1.5 : 1;
   // statistiche memorizzate (senza eventi): chiamare getStat fuori dal turno manda in errore alcune abilità
   const st = (p, k) => p.storedStats[k] * (p.boosts[k] >= 0 ? (2 + p.boosts[k]) / 2 : 2 / (2 - p.boosts[k]));
   const att = m.category === 'Physical' ? st(poke, 'atk') / Math.max(1, st(nemico, 'def')) : st(poke, 'spa') / Math.max(1, st(nemico, 'spd'));
-  return bp * stab * efficacia(m.type, nemico) * att * (m.accuracy === true ? 1 : m.accuracy / 100);
+  return bp * stab * efficaciaMossa(m, nemico, tipo, poke.hasAbility(['scrappy', 'mindseye'])) * att * (m.accuracy === true ? 1 : m.accuracy / 100);
 }
 export function sceltaIA(battle) {
   const side = battle.p2, req = side.activeRequest;
@@ -205,6 +248,10 @@ export function apriLotta(info) {
     if (k === '-weather' && !r.includes('[upkeep]')) return { RainDance: 'Inizia a piovere.', SunnyDay: 'Il sole picchia forte.', Sandstorm: 'Si alza una tempesta di sabbia.', Snowscape: 'Inizia a nevicare.', none: 'Il tempo torna sereno.' }[a[2]] || '';
     if (k === '-ability' && a[3]) return `Abilità ${esc(nAbil(a[3]))} ${di(a[2])}.`;
     if (k === '-enditem' && !r.includes('[eat]')) return `${nem(a[2])} consuma ${esc(nStrum(a[3]))}.`;
+    if (k === '-start' && a[3] === 'confusion') return `${nem(a[2])} diventa confuso!`;
+    if (k === '-end' && a[3] === 'confusion') return `${nem(a[2])} non è più confuso.`;
+    if (k === '-activate' && a[3] === 'confusion') return `${nem(a[2])} è confuso!`;
+    if (k === '-activate' && a[3] === 'trapped') return `${nem(a[2])} non può più fuggire!`;
     if (k === '-activate' && a[2] && a[3]) return `${esc(traduci(a[3].replace(/^(move|ability|item): /, '')))} (${nemm(a[2])}).`;
     return '';
   }
@@ -220,8 +267,8 @@ export function apriLotta(info) {
   scriviRapida();
   $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
 
-  /** Chiede la mossa al giocatore. req è la richiesta di Showdown, nemico = { types, ability, item } per i suggerimenti. */
-  const chiedi = (req, nemico) => new Promise(ok => {
+  /** Chiede la mossa al giocatore. req è la richiesta di Showdown; per i suggerimenti nemico = { types, ability, item } e mio = miei(...). */
+  const chiedi = (req, nemico, mio) => new Promise(ok => {
     const scegli = v => { box.innerHTML = ''; ok(v); };
     const squadra = req.side.pokemon.map((p, i) => {
       const [ps, max] = p.condition.split(' ')[0].split('/').map(Number), ko = p.condition.endsWith('fnt'), det = p.details.split(', '), lv = det.find(x => /^L\d/.test(x));
@@ -237,10 +284,10 @@ export function apriLotta(info) {
     const menu = () => {
       const max = a.maxMoves && (pot === 'dynamax' || !a.canDynamax) ? a.maxMoves.maxMoves : null;
       box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => {
-        const base = Dex.moves.get(m.id), z = pot === 'zmove' ? a.canZMove[i] : null; let mv = base, nome = nMossa(m.id), forza = base.basePower, tipo = base.type;
+        const base = Dex.moves.get(m.id), z = pot === 'zmove' ? a.canZMove[i] : null; let mv = base, nome = nMossa(m.id), forza = base.basePower > 1 ? base.basePower : 0, tipo = pot === 'terastallize' && ['terablast', 'revelationdance'].includes(m.id) ? a.canTerastallize : mio?.tipi[m.id] || base.type; const suoTipo = tipo;
         if (z) { nome = z.move.startsWith('Z-') ? 'Z ' + nome : nMossa(z.move); if (base.category !== 'Status') forza = Dex.moves.get(z.move).basePower > 1 ? Dex.moves.get(z.move).basePower : base.zMove?.basePower || forza; }
         if (max?.[i]) { mv = Dex.moves.get(max[i].move); nome = nMossa(mv.id); if (base.category !== 'Status') { forza = base.maxMove?.basePower || forza; tipo = mv.type; } }
-        const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(base, nemico), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
+        const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(z || max?.[i] ? { ...mv, category: base.category, damage: 0, damageCallback: 0, ohko: 0, id: '' } : base, nemico, z ? suoTipo : tipo, mio?.spettri), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
         return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')} · PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</small></span>${ef && ef !== 'normale' ? `<em class="${ef === 'superefficace' ? 'su' : 'giu'}">${ef}</em>` : ''}</button>`; }).join('')}</div>
         <div class="riga azioni">
           <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo) ? 'disabled' : ''}>Cambia Pokémon</button>
@@ -279,7 +326,7 @@ export async function conduci(battle, campo, avversario, { nemico = () => battle
     const serve = s => !battle.ended && battle.log.length === letto && s.activeRequest && !s.activeRequest.wait && !s.isChoiceDone();
     const io = async () => {
       while (serve(battle.p1)) {
-        const v = await campo.chiedi(battle.p1.activeRequest, nemico());
+        const v = await campo.chiedi(battle.p1.activeRequest, nemico(), miei(battle.p1));
         if (battle.ended) return;
         if (v === 'resa') return void battle.lose('p1');
         if (!battle.choose('p1', v)) toast('Scelta non valida');
@@ -303,8 +350,8 @@ export async function conduci(battle, campo, avversario, { nemico = () => battle
   }
 }
 export function traduci(s) { return { psn: 'veleno', tox: 'veleno', brn: 'scottatura', Sandstorm: 'tempesta di sabbia', confusion: 'confusione', 'Stealth Rock': 'Levitoroccia', Spikes: 'Punte', 'Life Orb': 'Assorbisfera', Leftovers: 'Avanzi', 'Rocky Helmet': 'Bitorzolelmo', Recoil: 'contraccolpo', recoil: 'contraccolpo', drain: 'assorbimento' }[s] || (TXT_IT.Items[toID(s)] || TXT_IT.Abilities[toID(s)] || TXT_IT.Moves[toID(s)])?.name || s; }
-export function efficaciaTesto(mv, bersaglio) {
+export function efficaciaTesto(mv, bersaglio, tipo, spettri) {
   if (!bersaglio || mv.category === 'Status') return '';
-  const e = efficacia(mv.type, bersaglio);
+  const e = efficaciaMossa(mv, bersaglio, tipo, spettri);
   return e === 0 ? 'nessun effetto' : e > 1 ? 'superefficace' : e < 1 ? 'poco efficace' : 'normale';
 }
