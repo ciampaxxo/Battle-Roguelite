@@ -534,7 +534,7 @@ function menuOnline(codice = '', errore = '') {
     ${opzioni()}<p><button class="pri grande" id="crea">Crea la stanza</button></p>`}
     <h2>Entra con un codice</h2>
     <div class="riga"><input id="cod" class="cod" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Codice della stanza" placeholder="CODICE" value="${esc(codice)}"><button id="entra" class="${codice ? 'pri' : ''}">Entra</button></div>
-    <p class="mu">Per farvi incontrare si usa il servizio pubblico PeerJS; poi le scelte passano direttamente tra voi. Se la pagina si chiude o cade la rete, si rientra con lo stesso link o codice e si riprende da dove eravate.</p>`;
+    <p class="mu">Per farvi incontrare si usa il servizio pubblico PeerJS; poi le scelte passano direttamente tra voi o, se le vostre reti non lo permettono, cifrate da un server pubblico. Se la pagina si chiude o cade la rete, si rientra con lo stesso link o codice e si riprende da dove eravate.</p>`;
   let n = 3;
   ascoltaOpzioni(); ascoltaRiprese(() => menuOnline(codice));
   app.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; app.querySelectorAll('[data-n]').forEach(x => { x.setAttribute('aria-pressed', x === b); }); }));
@@ -552,7 +552,7 @@ function menuOnline(codice = '', errore = '') {
 export async function entraDaLink(c) { const codice = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (!await rientra(codice)) menuOnline(codice); }
 const nomeSicuro = (x, d) => (typeof x === 'string' && x.replace(/[|<>\n]/g, '').trim().slice(0, 14)) || d;
 const DIVERSE = 'Tu e il tuo amico avete due versioni diverse del gioco. Chiudetelo e riapritelo tutti e due, o ricaricate la pagina, e riprovate.';
-const BLOCCATO = 'Vi siete trovati, ma una delle due reti blocca il collegamento diretto. Riprovo da solo: intanto uno dei due provi a passare dal Wi-Fi ai dati mobili, o viceversa.';
+const BLOCCATO = 'Vi siete trovati, ma una delle due reti blocca il collegamento, anche quello di riserva. Riprovo da solo: intanto uno dei due provi a passare dal Wi-Fi ai dati mobili, o viceversa.';
 const nuovaOnline = (codice, serie, regole, nomi) => ({ modo: 'online', codice, regole, conTera: !!regole.tera, serie, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI), parti: null, lotta: null });
 async function crea(n, nome) {
   lascia(); const s = sessione, P = nuovaOnline(nuovoCodice(), n, { ...meta.regole }, [nome, null]);
@@ -630,12 +630,12 @@ async function entra(codice, nome) {
     servizio: 'Il servizio che vi fa incontrare non risponde. Controlla la connessione: riprovo da solo.',
     assente: `La stanza ${codice} ora non è aperta. ${chi} deve avere il gioco davanti, non un'altra app: appena torna sulla pagina vi collegate da soli.${mia ? '' : ' Controlla anche che il codice sia giusto.'}`,
     muta: `${chi} non risponde ancora: forse ha un'altra app davanti, come WhatsApp. Appena torna sul gioco vi collegate da soli.`,
-    trovata: 'Stanza trovata: apro il collegamento…', bloccato: BLOCCATO,
+    trovata: 'Stanza trovata: apro il collegamento…', ponte: 'Le vostre reti bloccano il collegamento diretto: passo dal ponte di riserva…', bloccato: BLOCCATO,
     piena: 'La stanza risulta occupata. Se eri tu e ti sei appena scollegato, tra qualche secondo rientri: riprovo da solo.',
   };
   try {
     rete = await entraStanza(codice, { nome, chiave }, {
-      fase: x => { if (x === 'trovata' && cerca.textContent === BLOCCATO) return; cerca.textContent = FASI[x]; },      // il consiglio resta leggibile mentre si riprova
+      fase: x => { if ((x === 'trovata' || x === 'ponte') && cerca.textContent === BLOCCATO) return; cerca.textContent = FASI[x]; },      // il consiglio resta leggibile mentre si riprova
       dentro: b => { altro = nomeSicuro(b.nome, 'Amico'); avvisoRete(''); if (!finita) inGioco(); },
       messaggio: m => {
         if (m.t !== 'copione') return esegui(m);

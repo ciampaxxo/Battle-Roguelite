@@ -1,5 +1,7 @@
 // Collegamento diretto tra due browser (WebRTC). PeerJS serve solo a farli incontrare con il codice della stanza.
+// Se le reti bloccano la strada diretta si passa dal ponte cifrato di ponte.js.
 // Chi ospita conduce la partita e tiene la stanza aperta fino alla fine: se l'amico cade, o chiude la pagina, può rientrare con lo stesso codice.
+import { nuovoPonte, strade } from './ponte.js';
 export const VERSIONE = 3;      // cambia quando cambiano i messaggi: chi ha ancora la pagina vecchia non può giocare con chi ha la nuova
 const PREFISSO = 'battle-roguelite-draft-', LETTERE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BATTITO = 3000, SILENZIO = 25000, SOSPETTO = 8000, RIPROVA = 3000, RISPOSTA = 7000, STRADA = 25000, VIA = 4000;      // millisecondi
@@ -38,7 +40,7 @@ function tubo(conn, messaggio, caduto) {
   const b = setInterval(() => { t.invia({ t: 'battito' }); if (Date.now() - visto > (conn.open ? SILENZIO : 45000)) perso(); }, BATTITO);
   conn.on('open', () => { visto = Date.now(); prima.splice(0).forEach(t.invia); });
   conn.on('data', d => {
-    visto = Date.now(); if (!conn.open) { conn._open = true; conn.emit('open'); }      // se arrivano dati il canale è aperto, anche se il browser non l'ha ancora detto
+    visto = Date.now();
     let m; try { m = JSON.parse(d); } catch { return; }
     if (vivo && m && m.t !== 'battito') messaggio(m);
   });
@@ -67,7 +69,8 @@ export async function apriStanza(codice, { chiave = '', accogli, caduta, stato }
     let dentro = false;
     if (!ospite) { bussato ||= Date.now(); stretta ||= Date.now() - bussato > 20000; stato(stretta ? 'bloccato' : 'bussa'); }      // bussa da un pezzo e non riesce a entrare
     conn.on('error', e => { stretta ||= !conn.open && e.type === 'negotiation-failed'; });
-    const t = tubo(conn, m => {
+    const via = strade(conn, conn.metadata?.ponte, false); via.trovato();
+    const t = tubo(via, m => {
       if (dentro) { if (m.t === 'risposta') attese.get(m.id)?.(m.v); return; }
       if (m.t !== 'ciao') return;
       // la chiave riconosce chi rientra: può prendere il posto del suo vecchio collegamento anche se non risulta ancora caduto. Da un altro dispositivo la chiave non c'è: allora il vecchio deve essere muto da un po'
@@ -108,7 +111,7 @@ export async function apriStanza(codice, { chiave = '', accogli, caduta, stato }
 /**
  * Chi entra nella stanza di un amico. Prova finché non ci riesce o si annulla, e se il collegamento cade rientra da solo.
  * dentro(benvenuto), messaggio(m), caduta(). fase(tipo) dice a che punto è: 'servizio' (chi fa incontrare i browser non risponde), 'assente' (la stanza
- * non è aperta: codice sbagliato), 'muta' (c'è ma non risponde: chi ospita ha un'altra app davanti), 'trovata', 'bloccato' (le reti non lasciano passare
+ * non è aperta: codice sbagliato), 'muta' (c'è ma non risponde: chi ospita ha un'altra app davanti), 'trovata', 'ponte' (la strada diretta non si apre: si passa dal server), 'bloccato' (le reti non lasciano passare
  * il collegamento diretto), 'piena'. fuori(motivo): inutile insistere ('versione', 'piena', 'sostituito', 'browser-incompatible').
  */
 export async function entraStanza(codice, ciao, { dentro, messaggio, caduta, fase, fuori }) {
@@ -133,9 +136,9 @@ export async function entraStanza(codice, ciao, { dentro, messaggio, caduta, fas
     const chiama = () => {
       if (k !== prova || chiusa) return;
       let trovata = false, aperto = false;
-      const conn = p.connect(PREFISSO + codice, { reliable: true }), pc = conn.peerConnection; entro(RISPOSTA, 'muta');
-      pc?.addEventListener('signalingstatechange', () => { if (k === prova && !trovata && !aperto && pc.signalingState === 'stable') { trovata = true; fase('trovata'); entro(STRADA, 'bloccato'); } });
-      const mio = t = tubo(conn, m => {
+      const metadata = nuovoPonte(), conn = p.connect(PREFISSO + codice, { reliable: true, metadata }), via = strade(conn, metadata.ponte, true, () => { if (k === prova && trovata) fase('ponte'); }), pc = conn.peerConnection; entro(RISPOSTA, 'muta');
+      pc?.addEventListener('signalingstatechange', () => { if (k === prova && !trovata && !aperto && pc.signalingState === 'stable') { trovata = true; via.trovato(); fase('trovata'); entro(STRADA, 'bloccato'); } });
+      const mio = t = tubo(via, m => {
         if (mio !== t || chiusa) return;
         if (m.t === 'rifiuto') return m.motivo === 'versione' ? finito(m.motivo) : fallito(k, m.motivo);
         if (m.t === 'sostituito') return finito(m.t);
@@ -146,7 +149,7 @@ export async function entraStanza(codice, ciao, { dentro, messaggio, caduta, fas
         if (accolto) { accolto = false; caduta(); prova++; t = null; riprova(800); }
         else fallito(k, aperto ? 'versione' : trovata ? 'bloccato' : 'muta');      // aperto e chiuso senza una parola: dall'altra parte c'è una pagina vecchia
       });
-      conn.on('open', () => { if (aperto || k !== prova) return; aperto = true; entro(10000, 'muta'); mio.invia({ t: 'ciao', v: VERSIONE, ...ciao }); });
+      via.on('open', () => { if (aperto || k !== prova) return; aperto = true; entro(10000, 'muta'); mio.invia({ t: 'ciao', v: VERSIONE, ...ciao }); });
     };
     if (p.open) chiama(); else p.once('open', chiama);
   }

@@ -1,4 +1,5 @@
 // App installabile, aggiornamenti e pagina Impostazioni.
+import { provaPonte } from './ponte.js';
 import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
 
 const META = document.querySelector('meta[name=versione]');
@@ -93,8 +94,14 @@ export function impostazioni() {
       <section><h2>App</h2>${guida}</section>
       <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo gli sprite scaricati…</p></div><p class="mu">Solo la draft con un amico ha sempre bisogno della connessione.</p></section>
       <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
+      <section><h2>Partite online</h2><p>Se le vostre reti bloccano il collegamento diretto, la partita passa cifrata da un server pubblico.</p><p class="mu" id="esitoponte" role="status">Controlla che da qui sia raggiungibile.</p><div class="riga"><button id="provaponte">Prova il ponte</button></div></section>
       <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
     </div>`;
+  $('#provaponte').addEventListener('click', async e => {
+    const b = e.currentTarget, p = $('#esitoponte'); b.disabled = true; p.textContent = 'Provo i server…';
+    const [si, tutti] = await provaPonte(); b.disabled = false;
+    p.textContent = si ? `Funziona: rispondono ${si} server su ${tutti}.` : 'Da questa rete non risponde nessun server. Prova con un\'altra connessione.';
+  });
   scrollTo(0, 0); ascoltaApp();
   if ('caches' in window) mostraSprite(); else $('#sprite').innerHTML = '<p class="mu">Questo browser non può salvare gli sprite.</p>';
   $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita'))); $('#controlla')?.addEventListener('click', controlla);
