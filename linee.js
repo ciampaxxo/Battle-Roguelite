@@ -1,16 +1,16 @@
-// Linee evolutive delle specie del gioco: stadio base, evoluzioni e livelli a cui avvengono.
+// Linee evolutive di tutte le specie ufficiali: stadio base, evoluzioni e livelli a cui avvengono.
 // Lo usano la Scalata (incontri, evoluzioni, Pokédex) e gli script in tools/.
 import { Dex, Teams } from './engine/showdown.js';
 const sp = id => Dex.species.get(id);
 export const forza = id => Object.values(sp(id).baseStats).reduce((a, b) => a + b, 0);
 const speciale = s => s.tags.some(t => ['Restricted Legendary', 'Mythical', 'Sub-Legendary', 'Paradox', 'Ultra Beast'].includes(t));
 const baby = s => s.eggGroups[0] === 'Undiscovered' && s.evos.length > 0 && !s.prevo;
-export const evoluzioni = id => sp(id).evos.map(sp).filter(x => !x.isNonstandard && !x.battleOnly).map(x => x.id);
+export const evoluzioni = id => sp(id).evos.map(sp).filter(x => [null, 'Past'].includes(x.isNonstandard) && !x.battleOnly).map(x => x.id);
 /** Stadio base. I baby contano solo se senza di loro la linea non avrebbe evoluzioni: Pikachu e non Pichu, ma Riolu e non Lucario. */
 export function formaBase(id) {
   let s = sp(id);
   if (speciale(s)) return s.id;
-  while (s.prevo) { const p = sp(s.prevo); if (p.isNonstandard || baby(p) && evoluzioni(s.id).length) break; s = p; }
+  while (s.prevo) { const p = sp(s.prevo); if (baby(p) && evoluzioni(s.id).length) break; s = p; }
   return s.id;
 }
 /** Livello di evoluzione: quello dei giochi quando esiste; per pietre, scambi e affetto un livello fisso. */
@@ -26,14 +26,18 @@ export function stadio(base, livello) {
   while (livello >= livelloEvoluzione(id)) { const e = evoluzioni(id); id = e[Math.floor(Math.random() * e.length)]; }
   return id;
 }
-const NEI_SET = Object.keys(Teams.getGenerator('gen9randombattle').randomSets).filter(id => sp(id).exists && !sp(id).battleOnly);
+const IN_GEN9 = new Set(Object.keys(Teams.getGenerator('gen9randombattle').randomSets));
+// tutte le 1025 specie, più le forme che cambiano tipi o statistiche; quelle solo estetiche, le Mega e le Gigamax stanno nella scheda della specie
+const diversa = s => { const b = sp(s.baseSpecies); return s.types.join() !== b.types.join() || Object.keys(s.baseStats).some(k => s.baseStats[k] !== b.baseStats[k]); };
+const inLinea = s => s.prevo && sp(s.prevo).evos.includes(s.name) || s.evos.some(e => sp(e).prevo === s.name);
+const TUTTE = Dex.species.all().filter(s => s.num > 0 && s.num <= 1025 && [null, 'Past'].includes(s.isNonstandard) && !s.battleOnly && !s.isMega && !s.isPrimal && !/Gmax|Totem|Starter|Eternamax/.test(s.forme)
+  && (s.name === s.baseSpecies || IN_GEN9.has(s.id) || inLinea(s) || !s.requiredItem && !s.requiredItems && diversa(s))).map(s => s.id);
+export const SPECIALI = TUTTE.filter(id => speciale(sp(id)));
+const piccolo = id => baby(sp(id)) && !speciale(sp(id)) && evoluzioni(id).every(e => formaBase(e) !== id);
 /** Gli stadi base di tutte le linee, senza leggendari. */
-export const BASI = [...new Set(NEI_SET.filter(id => !speciale(sp(id)) && id !== 'ditto').map(formaBase))];
-/** Tutte le specie che si possono incontrare o far evolvere, in ordine di Pokédex. */
-export const LINEE = (() => {
-  const out = new Set(NEI_SET), giu = id => { out.add(id); evoluzioni(id).forEach(giu); };
-  BASI.forEach(giu);
-  return [...out].sort((a, b) => sp(a).num - sp(b).num || sp(a).name.length - sp(b).name.length);
-})();
-/** Le voci del Pokédex del gioco: tutte le specie che si possono incontrare nella Scalata. */
-export const NEL_DEX = LINEE.filter(id => !Dex.species.get(id).tags.includes('Restricted Legendary'));
+export const BASI = [...new Set(TUTTE.filter(id => !speciale(sp(id))).map(formaBase))].filter(id => !piccolo(id));
+/** I baby che non fanno da stadio base (Pichu, Azurill…): si incontrano solo nelle prime mappe. */
+export const PICCOLI = TUTTE.filter(piccolo);
+/** Le voci del Pokédex: tutte le specie che si possono incontrare o far evolvere, in ordine di numero. */
+export const LINEE = TUTTE.sort((a, b) => sp(a).num - sp(b).num || sp(a).name.length - sp(b).name.length);
+export const NEL_DEX = LINEE;

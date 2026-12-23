@@ -27,4 +27,5 @@ for (const s of [...viste.values()].sort((a, b) => a.num - b.num)) {      // l'o
 }
 let i = 0; await Promise.all([...Array(10)].map(async () => { while (i < lavori.length) { const [u, f] = lavori[i++]; for (let k = 0; ; k++) try { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); break; } catch (e) { if (k > 3) throw e; await new Promise(s => setTimeout(s, 500 * (k + 1))); } } }));
 fs.writeFileSync('engine/pokedex.js', '// Generato da tools/scarica-pokedex.mjs. Ogni voce: id, nome, numero, posto nel foglio delle icone, sprite.\nexport const POKEDEX = [\n' + voci.map(v => JSON.stringify(v)).join(',\n') + '\n];\n');
+for (const f of fs.readdirSync(DIR)) if (!voci.some(v => v[4] === 'pokedex/' + f)) fs.unlinkSync(DIR + f);      // ora li usa anche la lotta: stanno già in ani o gen5
 console.log('voci', voci.length, 'specie', new Set(voci.map(v => v[2])).size, 'scaricati', lavori.length, 'senza sprite', senza.length, senza.join(', '));

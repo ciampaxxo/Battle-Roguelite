@@ -12,6 +12,7 @@ Roguelite a mappe ispirato alla struttura di [Pokelike](https://pokelike.xyz/), 
 - **Shiny:** selvatici, catture, uova, scambi e primi compagni sono shiny una volta su 4096. Uno shiny selvatico battuto si unisce sempre, il Pokédex lo segna a parte e, se conservato, anche il compagno resta shiny.
 - **Difficoltà:** facile, normale o difficile (`DIFFICOLTA`): cambiano livelli e strumenti dei nemici, PS recuperati dopo le vittorie e punti.
 - **Ricompense speciali:** dalla sesta mappa escono megapietre e Cristalli Z adatti alla squadra, e il Polsino Dynamax. Nella Lega può megaevolversi anche l'ultimo Pokémon dei nemici.
+- **Pokédex completo:** 1162 voci (`LINEE` in `linee.js`): le 1025 specie e le forme con tipi o statistiche propri. Mega, Gigamax e forme estetiche stanno nella scheda della specie. I baby si incontrano all'inizio, i leggendari più forti dalla sesta mappa nelle tappe Leggendario.
 - **Sfida del giorno:** una scalata a parte, uguale per tutti: mappe, nemici e offerte dipendono solo dalla data e dalla tappa (`conSeme`). Un tentativo al giorno, senza potenziamenti né compagni conservati.
 - Se la squadra va KO la scalata finisce, ma i punti restano e comprano potenziamenti permanenti.
 
@@ -51,6 +52,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `engine/testi.json` e `img/tipi/`: descrizioni italiane e icone dei tipi. Si rigenerano con `tools/testi-italiani.mjs`.
 - `img/volti/` e `img/sfocati/`: visi degli allenatori per la mappa e sfondi sfocati. Si rigenerano con `python3 tools/volti.py`.
 - `img/medaglie/`: da [Master Pokérole](https://github.com/ciampaxxo/Pokerole-Companion-app).
+- `tools/build-mosse.mjs`: mosse per specie e per livello, e set maturi di chi non è in nona generazione (dati dell'ultima generazione in cui c'era).
 - `tools/versione.mjs`: da lanciare prima di ogni pubblicazione. Aumenta il numero di versione (quello mostrato nelle Impostazioni), scrive la data e l'elenco dei file in `index.html` e `sw.js`, ed evita che i browser mescolino file vecchi e nuovi.
 - `tools/icone.mjs`: ridisegna le icone dell'app.
 - `LICENZE.md`: crediti e licenze.

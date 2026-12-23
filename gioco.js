@@ -2,9 +2,10 @@
 // Struttura: 8 mappe a rami, una per palestra, poi la mappa dei Superquattro e quella del Campione.
 import { Dex } from './engine/showdown.js';
 import { PIETRE, CRISTALLI, creaLotta } from './draft.js';
-import { formaBase, evoluzioni, livelloEvoluzione, stadio, forza, BASI, NEL_DEX } from './linee.js';
+import { formaBase, evoluzioni, livelloEvoluzione, stadio, forza, BASI, PICCOLI, SPECIALI as LEGGENDARI, NEL_DEX } from './linee.js';
 import { copertina, spriteCopertina } from './copertina.js';
-import { testataCon, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, MOSSE_INUTILI, PER_ABILITA, SHINY, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, volto, iconaPoke, tipoIco, coloreTipo, dAbil, cartaPoke, cartaMossa, barraPS, statHTML, TOCCO, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
+import { POKEDEX } from './engine/pokedex.js';
+import { testataCon, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, MOSSE_INUTILI, PER_ABILITA, SHINY, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, volto, iconaPoke, iconaFoglio, tipoIco, coloreTipo, dAbil, cartaPoke, cartaMossa, barraPS, statHTML, TOCCO, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
 
 const N_MAPPE = 10, SUPER = 8, FINALE = 9;   // 8 palestre, i Superquattro, il Campione
 const CHIAVE_RUN = 'scalata2-run', CHIAVE_GIORNO = 'scalata2-giorno', CHIAVE_META = 'scalata-meta';
@@ -101,26 +102,36 @@ const BOSS_LV = 6;   // quanto salgono i livelli dentro una mappa
 // ---------- specie, livelli e squadre ----------
 // Tutti partono dallo stadio base e si evolvono con i livelli, tu e gli avversari: per ogni mappa la forza minima e massima delle specie
 const FORZA = [[0, 350], [0, 430], [270, 470], [300, 500], [340, 520], [400, 545], [430, 600], [450, 600], [470, 999], [480, 999]];
-/** Le specie che si incontrano a un certo livello, ognuna allo stadio giusto. Nella Lega anche i leggendari. */
+const SPEC = { supremi: [], misteriosi: [], altri: [] };
+for (const id of LEGGENDARI) { const t = Dex.species.get(id).tags; SPEC[t.includes('Restricted Legendary') ? 'supremi' : t.includes('Mythical') ? 'misteriosi' : 'altri'].push(id); }
+/** Le specie che si incontrano a un certo livello, ognuna allo stadio giusto. All'inizio anche i baby, nella Lega anche i leggendari. */
 function incontri(lv = livRif(), m = run.mappa) {
-  const [da, a] = FORZA[m], l = BASI.map(b => stadio(b, lv)).filter(id => forza(id) >= da && forza(id) <= a);
-  return m >= SUPER ? l.concat(POOL.filter(id => { const s = Dex.species.get(id); return leggendario(s) && !s.tags.includes('Restricted Legendary'); })) : l;
+  const [da, a] = FORZA[m], l = [...BASI, ...(lv < 20 ? PICCOLI : [])].map(b => stadio(b, lv)).filter(id => forza(id) >= da && forza(id) <= a);
+  return m >= SUPER ? l.concat(SPEC.altri.concat(SPEC.misteriosi).filter(id => forza(id) >= da)) : l;
 }
-const poolLeggendari = () => POOL.filter(id => { const s = Dex.species.get(id); return leggendario(s) && !s.tags.includes('Restricted Legendary') && !s.tags.includes('Mythical'); });
+/** Il leggendario di una tappa: dalla sesta mappa anche i misteriosi (Mew, Celebi) e quelli più forti (Mewtwo, Rayquaza). */
+const poolLeggendari = () => { const x = run.mappa < 5 ? 1 : Math.random(); return x < .3 ? SPEC.supremi : x < .5 ? SPEC.misteriosi : SPEC.altri; };
 // ---------- set: le mosse crescono con il livello ----------
 const GRADI = [18, 28, 40, 55], TETTI = [60, 75, 90, 100, 130];      // a questi livelli sale la potenza massima delle mosse
 const grado = lv => GRADI.filter(x => lv >= x).length;
 const usabile = mv => mv.category !== 'Status' && mv.basePower >= 20 && !mv.flags.charge && !mv.flags.recharge && !mv.selfdestruct && !mv.ohko && !mv.mindBlownRecoil && !['focuspunch', 'dreameater', 'belch', 'steelroller', 'lastresort', 'synchronoise', 'fakeout', 'firstimpression', 'suckerpunch', 'upperhand'].includes(mv.id);
-const mosseDi = specie => { const s = Dex.species.get(specie); return (MOSSE[s.id] || MOSSE[Dex.species.get(s.baseSpecies).id] || []).map(x => Dex.moves.get(x)).filter(mv => mv.exists && !mv.isNonstandard && !mv.isZ && !mv.isMax); };
+const mosseDi = specie => { const s = Dex.species.get(specie); return (MOSSE[s.id] || MOSSE[Dex.species.get(s.baseSpecies).id] || []).map(x => Dex.moves.get(x)).filter(mv => mv.exists && (!mv.isNonstandard || mv.id === 'hiddenpower') && !mv.isZ && !mv.isMax); };
 const colpi = mv => mv.multihit ? (Array.isArray(mv.multihit) ? 3 : mv.multihit) : 1;
 const valoreMossa = (mv, s) => mv.basePower * colpi(mv) * (s.types.includes(mv.type) ? 1.5 : 1) * ((mv.category === 'Physical') === (s.baseStats.atk >= s.baseStats.spa) ? 1.2 : .7) * (mv.accuracy === true ? 1 : mv.accuracy / 100);
+const tutte = v => ({ hp: v, atk: v, def: v, spa: v, spd: v, spe: v });
 function creaSet(specie, livello) {
   const lv = Math.max(1, Math.min(100, Math.round(livello))); let s = Dex.species.get(specie);
   if (lv >= GRADI[3] && gen.randomSets[s.id]) {      // squadre mature: i set delle Random Battle
     const set = gen.randomSet(s.id); set.level = lv; set.name = Dex.species.get(set.species).name;
     delete set.shiny; delete set.role; delete set.speciesId; return set;
   }
-  const mosse = mosseDi(s.id), sue = livelliDi(s.id).filter(([l]) => l <= lv).map(([, x]) => Dex.moves.get(x)), tetto = TETTI[grado(lv)], scelte = [], st = v => ({ hp: v, atk: v, def: v, spa: v, spd: v, spe: v });
+  if (lv >= GRADI[3] && SETS[s.id]) {      // chi non è in Gen 9: i set dell'ultima generazione in cui c'era
+    const [pool, abil] = pesca(SETS[s.id]), l = mischia(pool.map(x => Dex.moves.get(x))), prime = [];
+    for (const ok of [mv => mv.category !== 'Status' && s.types.includes(mv.type), mv => mv.category !== 'Status']) { const mv = l.find(x => ok(x) && !prime.includes(x) && !prime.some(y => y.type === x.type)); if (mv) prime.push(mv); }
+    const moves = [...new Set([...prime, ...l])].slice(0, 4).map(x => x.id);
+    return { name: s.name, species: s.name, gender: '', level: lv, moves, ability: pesca(abil), evs: tutte(84), ivs: tutte(31), nature: 'Serious', teraType: pesca(s.types), item: pesca(s.evos.length ? ['Eviolite'] : ['Leftovers', 'Sitrus Berry', 'Life Orb', STRUMENTI_TIPO[s.types[0]]]) };
+  }
+  const mosse = mosseDi(s.id), sue = livelliDi(s.id).filter(([l]) => l <= lv).map(([, x]) => Dex.moves.get(x)), tetto = TETTI[grado(lv)], scelte = [];
   // prima le mosse che la specie impara fino a quel livello; quelle da MT solo se le mancano attacchi
   const attacchi = sue.filter(usabile), daMT = mosse.filter(mv => usabile(mv) && mv.basePower * colpi(mv) <= tetto);
   const scegli = (l, quanti) => { while (scelte.length < quanti) {
@@ -129,7 +140,7 @@ function creaSet(specie, livello) {
   } };
   scegli(attacchi, 3); scegli(daMT, 2);
   for (const l of [sue.filter(mv => STATO_UTILI.includes(mv.id)), attacchi, sue, mosse.filter(mv => STATO_UTILI.includes(mv.id)), mosse]) while (scelte.length < 4) { const mv = pesca(l.filter(x => !scelte.includes(x))); if (!mv) break; scelte.push(mv); }
-  return { name: s.name, species: s.name, gender: '', level: lv, moves: scelte.map(x => x.id), ability: pesca([s.abilities[0], s.abilities[1]].filter(Boolean)), evs: st(84), ivs: st(31), nature: 'Serious', teraType: s.types[0], item: '' };
+  return { name: s.name, species: s.name, gender: '', level: lv, moves: scelte.map(x => x.id), ability: pesca([s.abilities[0], s.abilities[1]].filter(Boolean)), evs: tutte(84), ivs: tutte(31), nature: 'Serious', teraType: s.types[0], item: '' };
 }
 /** Un Pokémon della squadra sale di n livelli: le mosse che impara restano in attesa finché il giocatore non decide. */
 function sali(m, n) {
@@ -198,19 +209,27 @@ export function home() {
     const x = SBLOCCHI.find(y => y.id === b.dataset.sb); meta.punti -= x.costo; meta.sb[x.id] = sb(x.id) + 1; salvaMeta(); home();
   }));
 }
+/** Le forme che non sono una voce a sé: Megaevoluzioni, Gigamax e quelle solo estetiche. */
+function altreForme(sp) {
+  const l = sp.name === sp.baseSpecies ? POKEDEX.filter(v => v[2] === sp.num && !IN_DEX.has(v[0])) : [];
+  return l.length ? `<details class="forme" ${l.length < 9 ? 'open' : ''}><summary>Altre forme (${l.length})</summary><div class="dex">${l.map(v => `<div class="voce s2">${iconaFoglio(v[3])}<small>${esc(v[1])}</small></div>`).join('')}</div></details>` : '';
+}
 function pokedex() {
   const TAB = [['tutti', 'Tutti', () => true], ['visti', 'Visti', id => meta.dex[id]], ['presi', 'Catturati', id => meta.dex[id] === 2], ['comp', 'Conservati', id => meta.compagni.includes(id)], ['shiny', 'Shiny', id => meta.shiny[id]]];
-  let tab = 'tutti';
+  let tab = 'tutti', cerca = '';
+  const semplice = x => x.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const trova = () => { const q = semplice(cerca); let n = 0; app.querySelectorAll('.dex .voce').forEach(b => { b.hidden = !!q && !(/^\d+$/.test(q) ? b.dataset.num === String(+q) : !b.disabled && semplice(b.dataset.nome).includes(q)); if (!b.hidden) n++; }); $('#vuoto').hidden = n > 0; };
   const disegna = () => {
     const l = NEL_DEX.filter(TAB.find(t => t[0] === tab)[2]);
     app.innerHTML = `${testata('Pokédex', `Visti ${NEL_DEX.filter(TAB[1][2]).length}, catturati ${NEL_DEX.filter(TAB[2][2]).length} su ${NEL_DEX.length}`, '<button id="esci" class="ind">Menu</button>')}
       <div class="schede">${TAB.map(([id, n]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>
-      <div class="dex">${l.map(id => { const st = meta.dex[id] || 0, s = Dex.species.get(id); return `<button class="voce s${st}${meta.shiny[id] ? ' shiny' : ''}" ${st ? `data-d="${id}"` : 'disabled'} aria-label="${st ? esc(s.name) + (meta.shiny[id] ? ', shiny' : '') : 'Non ancora visto'}">${iconaPoke(id)}<small>${st ? esc(s.name) : '?'}</small>${st === 2 ? BALL : ''}</button>`; }).join('') || '<p class="mu">Ancora nessuno.</p>'}</div><dialog id="voce"></dialog>`;
-    $('#esci').addEventListener('click', home);
+      <div class="cerca-dex"><input type="search" id="cerca" value="${esc(cerca)}" placeholder="Cerca per nome o numero" aria-label="Cerca per nome o numero" autocomplete="off" spellcheck="false"></div>
+      <div class="dex">${l.map(id => { const st = meta.dex[id] || 0, s = Dex.species.get(id); return `<button class="voce s${st}${meta.shiny[id] ? ' shiny' : ''}" data-num="${s.num}" data-nome="${st ? esc(s.name) : ''}" ${st ? `data-d="${id}"` : 'disabled'} aria-label="${st ? esc(s.name) + (meta.shiny[id] ? ', shiny' : '') : `Numero ${s.num}, non ancora visto`}">${iconaPoke(id)}<small>${st ? esc(s.name) : `n. ${s.num}`}</small>${st === 2 ? BALL : ''}</button>`; }).join('') }</div><p class="mu" id="vuoto" role="status" hidden>${l.length ? 'Nessun Pokémon tra quelli già visti.' : 'Ancora nessuno.'}</p><dialog id="voce"></dialog>`;
+    $('#esci').addEventListener('click', home); trova(); $('#cerca').addEventListener('input', e => { cerca = e.target.value; trova(); });
     app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; disegna(); }));
     app.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.d, d = $('#voce'), evo = evoluzioni(id), sp = Dex.species.get(id), brilla = meta.shiny[id];
-      d.innerHTML = `${cartaPoke({ specie: id, shiny: brilla, stat: sp.baseStats, abil: sp.abilities[0] })}<p class="mu">${meta.dex[id] === 2 ? 'Catturato.' : 'Visto, non ancora catturato.'} ${brilla ? brilla === 2 ? 'Hai catturato anche la versione shiny.' : 'Hai visto la versione shiny, ma non l\'hai catturata.' : ''} ${meta.compagni.includes(id) ? `Conservato: puoi iniziare una scalata con lui.${evo.length ? ` Si evolve al livello ${livelloEvoluzione(id)}.` : ''}` : ''}</p><div class="riga"><button class="pri">Chiudi</button></div>`;
+      d.innerHTML = `${cartaPoke({ specie: id, shiny: brilla, stat: sp.baseStats, abil: sp.abilities[0] })}<p class="mu">${meta.dex[id] === 2 ? 'Catturato.' : 'Visto, non ancora catturato.'} ${brilla ? brilla === 2 ? 'Hai catturato anche la versione shiny.' : 'Hai visto la versione shiny, ma non l\'hai catturata.' : ''} ${meta.compagni.includes(id) ? `Conservato: puoi iniziare una scalata con lui.${evo.length ? ` Si evolve al livello ${livelloEvoluzione(id)}.` : ''}` : ''}</p>${altreForme(sp)}<div class="riga"><button class="pri">Chiudi</button></div>`;
       d.onclick = e => { if (e.target === d || e.target.matches('button')) d.close(); };
       d.showModal();
     }));
@@ -714,9 +733,9 @@ function nodoScambio() {
   }));
   $('#salta').addEventListener('click', avanza);
 }
-let MOSSE = null, LIVELLI = null;
+let MOSSE = null, LIVELLI = null, SETS = {};
 const mossePronte = () => caricaMosse().then(() => true, () => { toast('Impossibile caricare le mosse: controlla la connessione'); return false; });
-const caricaMosse = () => LIVELLI ? Promise.resolve() : Promise.all(['mosse', 'livelli'].map(x => fetch(`engine/${x}.json`).then(r => r.json()))).then(([a, b]) => { MOSSE = a; LIVELLI = b; });
+const caricaMosse = () => LIVELLI ? Promise.resolve() : Promise.all(['mosse', 'livelli', 'set'].map(x => fetch(`engine/${x}.json`).then(r => r.json()))).then(([a, b, c]) => { MOSSE = a; LIVELLI = b; SETS = c; });
 /** Mosse per livello della specie: [livello, mossa], livello 0 = quando si evolve. */
 const livelliDi = specie => { const s = Dex.species.get(specie); return (LIVELLI[s.id] || LIVELLI[Dex.species.get(s.baseSpecies).id] || []).filter(([, x]) => !MOSSE_INUTILI.has(x)); };
 const SCOMODE = ['focuspunch', 'dreameater', 'belch', 'steelroller', 'lastresort', 'synchronoise', 'burnup', 'doubleshock'];
