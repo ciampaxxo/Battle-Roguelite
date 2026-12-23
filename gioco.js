@@ -211,10 +211,12 @@ export function home() {
     const x = SBLOCCHI.find(y => y.id === b.dataset.sb); meta.punti -= x.costo; meta.sb[x.id] = sb(x.id) + 1; salvaMeta(); home();
   }));
 }
+/** Il primo stadio di una linea, nella forma normale o regionale: Pichu e non Pikachu, Rotom e non Rotom-Wash. */
+const formaIniziale = id => { const s = Dex.species.get(id); return !s.prevo && !Dex.species.get(s.baseSpecies).prevo && (!s.forme || /^(Alola|Galar|Hisui|Paldea|White-Striped)/.test(s.forme)); };
 // Uova: danno un compagno conservato che non si ha ancora. dimezza: ogni quanti punti di forza in più la probabilità si dimezza
 const UOVA = {
-  comune: { nome: 'Uovo', ic: 'mystery-egg', fig: 'egg', costo: 15, dimezza: 80, testo: 'Un compagno conservato che non hai ancora.', pool: [...BASI, ...PICCOLI] },
-  raro: { nome: 'Uovo raro', ic: 'rare-egg', fig: 'egg-rare', costo: 100, dimezza: 40, testo: 'Un leggendario, misterioso, Paradosso o Ultracreatura.', pool: LEGGENDARI.filter(id => !LEGGENDARI.some(x => evoluzioni(x).includes(id))) },
+  comune: { nome: 'Uovo', ic: 'mystery-egg', fig: 'egg', costo: 30, dimezza: 80, testo: 'Un nuovo compagno conservato, allo stadio base.', pool: [...BASI, ...PICCOLI].filter(formaIniziale) },
+  raro: { nome: 'Uovo raro', ic: 'rare-egg', fig: 'egg-rare', costo: 200, dimezza: 40, testo: 'Un leggendario, misterioso, Paradosso o Ultracreatura.', pool: LEGGENDARI.filter(id => !LEGGENDARI.some(x => evoluzioni(x).includes(id))) },
 };
 /** Chi può nascere da un uovo: gli stadi base che non sono ancora tra i compagni conservati. */
 const daUovo = k => { const miei = new Set(meta.compagni.flatMap(id => [id, formaBase(id)])); return UOVA[k].pool.filter(id => !miei.has(id)); };
