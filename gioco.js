@@ -69,7 +69,7 @@ const forseShiny = () => rnd(SHINY) === 0;
 function conserva(squadra, vetta) {
   const nuovi = [];
   for (const m of squadra) {
-    const s = Dex.species.get(m.set.species), id = formaBase(IN_DEX.has(s.id) ? s.id : s.baseSpecies);
+    const s = Dex.species.get(m.set.species), id = s.baseSpecies === 'Rotom' ? 'rotom' : formaBase(IN_DEX.has(s.id) ? s.id : s.baseSpecies);
     if (leggendario(Dex.species.get(id)) && !vetta) continue;
     const gia = meta.compagni.includes(id), brilla = m.set.shiny && !meta.compagniShiny.includes(id);
     if (brilla) { meta.compagniShiny.push(id); segna([id], 2, meta.shiny); }      // da qui in poi quel compagno parte shiny
@@ -435,9 +435,10 @@ const puoi = (k, m) => !run.viaDura && (k === 'pozione' ? run.borsa.pozione > 0 
 function cura(k, m) { if (k === 'pozione') m.hp = Math.min(1, m.hp + 0.5); else m.hp = 0.5; run.borsa[k]--; salvaRun(); }
 function lato() {
   if (inMano && !run.squadra.some(m => puoi(inMano, m))) inMano = '';
-  $('#lato').innerHTML = `<div class="borsa">${[['pozione', 'potion', 'Pozioni'], ['revive', 'revive', 'Revitalizzanti']].map(([k, ic, n]) => `<button data-uso="${k}" aria-pressed="${inMano === k}" ${run.squadra.some(m => puoi(k, m)) ? '' : 'disabled'} aria-label="${n}: ${run.borsa[k]}">${png(ic)}<span>${n}</span><b>${run.borsa[k]}</b></button>`).join('')}</div>
+  $('#lato').innerHTML = `<div class="borsa">${[['pozione', 'potion', 'Pozioni'], ['revive', 'revive', 'Revitalizzanti']].map(([k, ic, n]) => `<button data-uso="${k}" aria-pressed="${inMano === k}" ${run.squadra.some(m => puoi(k, m)) ? '' : 'disabled'} aria-label="${n}: ${run.borsa[k]}">${png(ic)}<span>${n}</span><b>${run.borsa[k]}</b></button>`).join('')}${run.catalogo ? `<button id="catalogo" class="solo-ico" ${run.squadra.some(formaRotom) ? '' : 'disabled'} aria-label="Catalogo Rotom" title="Catalogo Rotom">${png('rotom-catalog')}</button>` : ''}</div>
     <div class="sq">${run.squadra.map((m, i) => { const sp = Dex.species.get(m.set.species); return `<button class="membro ${m.set.shiny ? 'shiny' : ''} ${m.hp <= 0 ? 'ko' : ''} ${inMano ? puoi(inMano, m) ? 'cura' : 'no' : ''}" data-m="${i}" data-lv="${m.set.level}" data-hp="${Math.round(m.hp * 100)}" style="--t:${coloreTipo(sp.types[0])}" aria-label="${esc(sp.name)}${m.set.shiny ? ' shiny' : ''}, livello ${m.set.level}, PS ${Math.round(m.hp * 100)}%">${iconaPoke(sp.id)}<b class="nome">${esc(sp.name)}</b><small>Lv ${m.set.level}</small><span class="tt">${sp.types.map(tipoIco).join('')}${iconaStrum(m.set.item)}</span>${barraPS(m.hp)}</button>`; }).join('')}${[...Array(6 - run.squadra.length)].map(() => '<span class="membro vuoto"></span>').join('')}</div>
     <p class="mu suggerimento">${inMano ? 'Tocca il Pokémon da curare.' : run.viaDura ? 'Su questa via non puoi curare la squadra.' : 'Il primo Pokémon è quello che entra in campo.'}</p>`;
+  $('#catalogo')?.addEventListener('click', () => { const l = run.squadra.filter(formaRotom); if (l.length > 1) toast('Tocca il Rotom che deve cambiare forma'); else cambiaForma(l[0], prosegui); });
   $('#lato').querySelectorAll('[data-uso]').forEach(b => b.addEventListener('click', () => { inMano = inMano === b.dataset.uso ? '' : b.dataset.uso; lato(); }));
   $('#lato').querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { const m = run.squadra[+b.dataset.m]; if (!inMano) return dettaglio(m); if (puoi(inMano, m)) { cura(inMano, m); inMano = ''; lato(); } }));
 }
@@ -446,8 +447,9 @@ function dettaglio(m) {
   const d = finestra(`${cartaPoke({ specie: m.set.species, shiny: m.set.shiny, lv: m.set.level, hp: m.hp, stat: Dex.species.get(m.set.species).baseStats })}
     <div class="mie">${m.set.moves.map(x => cartaMossa(x)).join('')}</div>
     <dl><dt>Abilità: ${esc(nAbil(m.set.ability))}</dt><dd>${esc(dAbil(m.set.ability))}</dd><dt>${m.set.item ? iconaStrum(m.set.item) + ' ' + esc(nStrum(m.set.item)) : 'Nessuno strumento'}</dt>${m.set.item ? `<dd>${esc(dStrum(m.set.item))}</dd>` : ''}${pross ? `<dt>Al livello ${pross[0]} può imparare ${esc(nMossa(pross[1]))}</dt>` : ''}${evo < 100 ? `<dt>Si evolve al livello ${evo}</dt>` : ''}</dl>
-    <div class="riga azioni">${i ? '<button class="pri" id="testa">Metti in testa</button>' : ''}<button id="cura" ${puoi(k, m) ? '' : 'disabled'}>${k === 'revive' ? 'Revitalizza' : 'Usa Pozione'}</button><button id="chiudi">Chiudi</button></div>`);
+    <div class="riga azioni">${i ? '<button class="pri" id="testa">Metti in testa</button>' : ''}<button id="cura" ${puoi(k, m) ? '' : 'disabled'}>${k === 'revive' ? 'Revitalizza' : 'Usa Pozione'}</button>${run.catalogo && formaRotom(m) ? '<button id="forma">Cambia forma</button>' : ''}<button id="chiudi">Chiudi</button></div>`);
   d.querySelector('#testa')?.addEventListener('click', () => { run.squadra.splice(i, 1); run.squadra.unshift(m); salvaRun(); d.close(); mappa(); });
+  d.querySelector('#forma')?.addEventListener('click', () => { d.close(); cambiaForma(m, prosegui); });
   d.querySelector('#cura').addEventListener('click', () => { cura(k, m); lato(); dettaglio(m); });
 }
 
@@ -668,6 +670,7 @@ function sceltaPokemon(titolo, fatto, annulla) {
 }
 /** L'abilità che un Pokémon otterrebbe da Capsula o Cerotto, come nei giochi; '' se non ha effetto. */
 function nuovaAbilita(item, m) {
+  if (item === 'Rotom Catalog') return '';
   const a = Dex.species.get(m.set.species).abilities, ora = Dex.abilities.get(m.set.ability).name, nascosta = a.H === ora && a[0] !== ora && a[1] !== ora;
   if (item === 'Ability Patch') return nascosta ? a[0] : a.H && a.H !== ora ? a.H : '';
   return nascosta || !a[1] || a[0] === a[1] ? '' : ora === a[0] ? a[1] : a[0];
@@ -682,6 +685,23 @@ function speciali() {
   const pietre = run.squadra.flatMap(m => PIETRE[Dex.species.get(m.set.species).id] || []).filter(nuovo), z = Object.values(CRISTALLI).filter(x => nuovo(x) && run.squadra.some(m => sfrutta(x, m) && Dex.species.get(m.set.species).types.includes(Dex.items.get(x).zMoveType)));
   return [pietre, z].filter(l => l.length).map(pesca);
 }
+// Catalogo Rotom: ogni forma ha un elettrodomestico, un tipo e una mossa che perde cambiando ancora
+const FORME_ROTOM = { rotom: ['Rotom'], rotomheat: ['Rotom Calore', 'overheat'], rotomwash: ['Rotom Lavaggio', 'hydropump'], rotomfrost: ['Rotom Gelo', 'blizzard'], rotomfan: ['Rotom Vortice', 'airslash'], rotommow: ['Rotom Taglio', 'leafstorm'] };
+const formaRotom = m => { const id = Dex.species.get(m.set.species).id; return FORME_ROTOM[id] ? id : ''; };
+function cambiaForma(m, annulla) {
+  const ora = formaRotom(m), sua = FORME_ROTOM[ora][1];
+  app.innerHTML = `${testata('Catalogo Rotom', `Scegli la nuova forma di ${esc(m.set.name)}`)}<div class="scelte">${Object.entries(FORME_ROTOM).filter(([id]) => id !== ora).map(([id, [nome, x]]) => cartaPoke({ specie: id, shiny: m.set.shiny, stat: Dex.species.get(id).baseStats, attr: `data-forma="${id}"`, extra: `<div class="mu">${nome}${x ? `: impara ${esc(nMossa(x))}` : ''}${sua && !x ? `: dimentica ${esc(nMossa(sua))}` : ''}</div>` })).join('')}</div>
+    <div class="piede"><button id="ann">Tieni questa forma</button></div>`;
+  scrollTo(0, 0); $('#ann').addEventListener('click', annulla);
+  app.querySelectorAll('[data-forma]').forEach(c => c.addEventListener('click', () => {
+    const s = Dex.species.get(c.dataset.forma), nuova = FORME_ROTOM[s.id][1], l = note(m), k = l.indexOf(sua);
+    Object.assign(m.set, { name: s.name, species: s.name });
+    m.nuove = (m.nuove || []).filter(x => x !== sua);
+    if (k >= 0 && nuova && !l.includes(nuova)) m.set.moves[k] = nuova;      // la mossa speciale prende il posto di quella della forma di prima
+    else { if (k >= 0 && l.length > 1) m.set.moves.splice(k, 1); if (nuova) inAttesa(m, [[0, nuova]]); }
+    segnaSet([m.set], 2); run.inCorso = 'evoluzione'; salvaRun(); toast(`Ora è ${FORME_ROTOM[s.id][0]}!`); annulla();
+  }, { once: true }));
+}
 const perAbilita = () => Object.keys(PER_ABILITA).filter(x => run.squadra.some(m => nuovaAbilita(x, m)));
 function sceltaStrumento(items, titolo, dopo, annulla) {
   let item = items[0];
@@ -690,15 +710,17 @@ function sceltaStrumento(items, titolo, dopo, annulla) {
       const sp = speciale(item);
       if (sp && !sfrutta(item, m)) return rigaMembro(m, i, sp === 'mega' ? 'Non può usarla' : 'Non ha attacchi di quel tipo', true);
       if (!usa) return rigaMembro(m, i, m.set.item ? `${iconaStrum(m.set.item)}Sostituisce ${esc(nStrum(m.set.item))}` : 'Mani libere');
+      if (item === 'Rotom Catalog') return rigaMembro(m, i, formaRotom(m) ? 'Può cambiare forma' : 'Non è un Rotom', !formaRotom(m));
       const n = nuovaAbilita(item, m); return rigaMembro(m, i, n ? `<span>${esc(nAbil(m.set.ability))} diventa <b>${esc(nAbil(n))}</b>. ${esc(dAbil(n))}</span>` : 'Non ha effetto', !n);
     };
-    app.innerHTML = `${testata(esc(titolo), usa ? 'Scegli lo strumento, poi tocca chi cambia abilità' : 'Scegli lo strumento, poi tocca chi lo terrà')}<div class="scelte">${items.map(i => `<div class="card click premio ${i === item ? 'sel' : ''}" data-it="${esc(i)}" ${TOCCO} aria-pressed="${i === item}"><span class="figura">${iconaStrum(i)}</span><span class="chi"><b class="nome">${esc(nStrum(i))}</b><span class="mu">${esc(dStrum(i))}</span></span></div>`).join('')}</div>
+    app.innerHTML = `${testata(esc(titolo), usa ? `Scegli lo strumento, poi tocca chi cambia ${item === 'Rotom Catalog' ? 'forma' : 'abilità'}` : 'Scegli lo strumento, poi tocca chi lo terrà')}<div class="scelte">${items.map(i => `<div class="card click premio ${i === item ? 'sel' : ''}" data-it="${esc(i)}" ${TOCCO} aria-pressed="${i === item}"><span class="figura">${iconaStrum(i)}</span><span class="chi"><b class="nome">${esc(nStrum(i))}</b><span class="mu">${esc(dStrum(i))}</span></span></div>`).join('')}</div>
       <h2>${usa ? 'Su chi lo usi?' : 'A chi lo dai?'}</h2><div class="righe-pk ${usa ? 'larghe' : ''}">${run.squadra.map(riga).join('')}</div>
       ${annulla ? '<div class="piede"><button id="ann">Lascia perdere</button></div>' : ''}`;
     $('#ann')?.addEventListener('click', annulla);
     app.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => { const y = scrollY; item = b.dataset.it; disegna(); scrollTo(0, y); }));
     app.querySelectorAll('[data-i]').forEach(c => c.addEventListener('click', () => { 
       const m = run.squadra[+c.dataset.i], n = PER_ABILITA[item] && nuovaAbilita(item, m);
+      if (item === 'Rotom Catalog') { run.catalogo = true; run.premio = null; run.inCorso = 'evoluzione'; salvaRun(); return cambiaForma(m, dopo); }      // preso: ricaricando la pagina non si può scegliere altro
       if (n) { m.set.ability = n; toast(`Ora ${m.set.name} ha ${nAbil(n)}`); } else { m.set.item = item; toast(`${m.set.name} tiene ${nStrum(item)}`); }
       dopo();
     }));
@@ -714,6 +736,7 @@ function offertaStrumenti() {
   const l = mischia([...out]), ab = perAbilita();
   if (ab.length && Math.random() < .4) l[rnd(3)] = ab.length > 1 && rnd(5) < 2 ? 'Ability Patch' : ab[0];
   const sp = speciali(); if (sp.length && Math.random() < .45) { const k = l.findIndex(x => !PER_ABILITA[x]); l[k] = pesca(sp); }
+  if (m >= 2 && !run.catalogo && run.squadra.some(formaRotom) && Math.random() < .6) l[rnd(3)] = 'Rotom Catalog';
   return l;
 }
 // Le offerte restano salvate nel nodo: tornare indietro o ricaricare non ne estrae di nuove

@@ -42,10 +42,11 @@ export const tipoHTML = t => `<span class="tipo" style="--t:${coloreTipo(t)}">${
 // nomi italiani dai testi di Showdown, descrizioni italiane da PokeAPI (engine/testi.json)
 export const TXT_IT = Dex.loadTextData('it'), TXT_EN = Dex.loadTextData();
 export const nMossa = x => TXT_IT.Moves[toID(x)]?.name || Dex.moves.get(x).name;
-/** Strumenti che non si tengono: si usano subito per cambiare abilità. */
+/** Strumenti che non si tengono: si usano per cambiare abilità, o forma nel caso di Rotom. */
 export const PER_ABILITA = {
   'Ability Capsule': ['Capsula Abilità', 'ability-capsule', 'Il Pokémon passa all\'altra abilità normale della sua specie.'],
   'Ability Patch': ['Cerotto Abilità', 'ability-patch', 'Il Pokémon ottiene la sua abilità nascosta. Se ce l\'ha già, torna a quella normale.'],
+  'Rotom Catalog': ['Catalogo Rotom', 'rotom-catalog', 'Fa cambiare forma a Rotom, tutte le volte che vuoi fino alla fine della scalata.'],
 };
 export const nStrum = x => PER_ABILITA[x]?.[0] || (x ? TXT_IT.Items[toID(x)]?.name || Dex.items.get(x).name : '');
 export const nAbil = x => TXT_IT.Abilities[toID(x)]?.name || Dex.abilities.get(x).name;

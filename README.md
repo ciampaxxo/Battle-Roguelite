@@ -6,6 +6,7 @@ Roguelite a mappe ispirato alla struttura di [Pokelike](https://pokelike.xyz/), 
 - **Stadi base:** si parte con un solo Pokémon non evoluto. Salendo di livello i Pokémon si evolvono; lo stesso vale per selvatici e allenatori (`linee.js`, `FORZA`).
 - **Mosse per livello:** ogni specie impara le mosse ai livelli di nona generazione e il giocatore decide quale dimenticare. Il disco raro sulla mappa insegna mosse che il Pokémon non potrebbe mai imparare.
 - **Abilità:** tra gli strumenti compaiono la Capsula Abilità (l'altra abilità normale) e il Cerotto Abilità (quella nascosta).
+- **Catalogo Rotom:** con un Rotom in squadra, dalla terza mappa compare tra gli strumenti. Si prende una volta e poi cambia forma a Rotom quando si vuole (`FORME_ROTOM`).
 - **Mappa della Campionessa:** due vie che non si incrociano. A sinistra un tesoro, un allenamento e il Rivale, poi niente cure fino alla Campionessa; a destra tre ricompense normali e nessuna lotta.
 - **Nodi:** Pokémon selvatico, allenatore, allenatore esperto, zona di cattura, insegnante di mosse, strumenti, scambio, evento, Pokémon leggendario, Centro Pokémon. Si sceglie toccando l'icona sulla mappa; toccando gli altri nodi si legge che cosa sono.
 - **Pokédex e compagni:** il Pokédex ricorda i Pokémon visti e catturati in tutte le scalate. A ogni medaglia si conserva lo stadio base di tutta la squadra, e la scalata dopo può iniziare con uno di loro. I leggendari si conservano solo vincendo.
