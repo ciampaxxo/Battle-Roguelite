@@ -59,7 +59,7 @@ await tutti(lavori);
 const anim = ['battle-animations.ts', 'battle-animations-moves.ts'].map(f => fs.readFileSync(path.join(client, 'play.pokemonshowdown.com/src', f), 'utf8')).join('');
 fs.mkdirSync('img/fx', { recursive: true });
 for (const f of new Set([...anim.matchAll(/([a-z0-9-]+\.(?:png|jpg|gif))/g)].map(m => m[1]).concat('gender-m.png', 'gender-f.png', 'weather-raindance.jpg'))) {
-  const da = path.join(client, 'play.pokemonshowdown.com/fx', f); if (fs.existsSync(da) && !/^bg-/.test(f)) fs.copyFileSync(da, 'img/fx/' + f);
+  const da = path.join(client, 'play.pokemonshowdown.com/fx', f); if (fs.existsSync(da) && (!/^bg-/.test(f) || f === 'bg-space.jpg')) fs.copyFileSync(da, 'img/fx/' + f);
 }
 for (const f of fs.readdirSync(path.join(client, 'play.pokemonshowdown.com/fx'))) if (/^weather-/.test(f)) fs.copyFileSync(path.join(client, 'play.pokemonshowdown.com/fx', f), 'img/fx/' + f);
 // ---- misure degli sprite e posizione delle icone nel foglio
@@ -67,5 +67,10 @@ const testo = await (await fetch(BASE + 'js/battledata.js')).text();
 const bd = { BattlePokemonIconIndexes: vm.runInNewContext('(' + testo.match(/BattlePokemonIconIndexes\s*=\s*(\{[\s\S]*?\});?/)[1] + ')') };
 const icone = {}; for (const s of specie) if (bd.BattlePokemonIconIndexes?.[s.id]) icone[s.id] = bd.BattlePokemonIconIndexes[s.id];
 fs.writeFileSync('engine/sprite.js', '// Generato da tools/scarica-grafica.mjs\nexport const MISURE = ' + JSON.stringify(misure) + ';\nexport const ICONE = ' + JSON.stringify(icone) + ';\n');
+// ---- suoni: un verso per specie o forma (come li cerca la scena) e la musica di lotta elencata in suoni.js
+const nomiVersi = new Set((await (await fetch(BASE + 'audio/cries/')).text()).match(/[a-z0-9-]+\.mp3/g)), versi = new Set();
+for (const s of specie) { const b = Dex.toID(s.baseSpecies), f = b === s.id ? b : `${b}-${Dex.toID(s.forme)}`; for (const x of [b, f]) if (nomiVersi.has(x + '.mp3')) versi.add(x); }
+const brani = [...fs.readFileSync('suoni.js', 'utf8').matchAll(/'([a-z0-9-]+)': \[/g)].map(m => m[1]);
+await tutti([...[...versi].map(x => 'cries/' + x), ...brani].map(x => () => prendi(`audio/${x}.mp3`, `audio/${x}.mp3`)));
 console.log('specie', specie.size, 'icone forme', Object.keys(icone).length, 'senza animazione', [...specie].filter(s => !misure[s.id].front).map(s => s.id).join(' '));
 console.log('mancanti', mancanti.join('\n'));

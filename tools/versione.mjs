@@ -10,7 +10,7 @@ const albero = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(x => x.is
 const SPRITE = ['ani', 'ani-back', 'gen5', 'gen5-back'].map(d => 'img/sprites/' + d), PESANTI = /^img\/sprites\/(ani|gen5)/;
 
 // elenco degli sprite per "Scarica tutti gli sprite" (gli shiny si salvano quando si vedono)
-const elenco = Object.fromEntries(SPRITE.map(d => [d, fs.readdirSync(d)])), nomi = Object.entries(elenco).flatMap(([d, l]) => l.map(x => `${d}/${x}`));
+const elenco = Object.fromEntries([...SPRITE, 'audio', 'audio/cries'].map(d => [d, fs.readdirSync(d).filter(x => x.includes('.'))])), nomi = Object.entries(elenco).flatMap(([d, l]) => l.map(x => `${d}/${x}`));
 fs.writeFileSync('engine/grafica.json', JSON.stringify({ byte: nomi.reduce((t, f) => t + fs.statSync(f).size, 0), file: elenco }));
 
 const js = [...fs.readdirSync('.').filter(f => f.endsWith('.js') && f !== 'sw.js'), ...fs.readdirSync('engine').filter(f => f.endsWith('.js')).map(f => 'engine/' + f)];

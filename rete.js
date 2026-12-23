@@ -52,9 +52,10 @@ const SCENE = ['draft', 'capo', 'lotta', 'fine', 'attesa'];      // messaggi che
 /**
  * La stanza di chi ospita. accogli(ciao): qualcuno è entrato o rientrato, restituisce i dati di benvenuto. caduta(): non c'è più.
  * stato(tipo): 'aperta', 'chiusa' (il servizio che fa incontrare i browser non risponde, si riprova da soli), 'bussa' (qualcuno si sta collegando),
+ * reazione(n): una frase pronta mandata dall'altro durante la lotta.
  * 'bloccato' (si sono trovati, ma le reti non lasciano passare il collegamento diretto) o 'versione'.
  */
-export async function apriStanza(codice, { chiave = '', accogli, caduta, stato }) {
+export async function apriStanza(codice, { chiave = '', accogli, caduta, stato, reazione }) {
   await libreria();
   let peer = null, ospite = null, copione = [], chiusa = false, n = 0, bussato = 0, stretta = false;
   const attese = new Map(), marca = nuovoCodice();
@@ -71,7 +72,7 @@ export async function apriStanza(codice, { chiave = '', accogli, caduta, stato }
     conn.on('error', e => { stretta ||= !conn.open && e.type === 'negotiation-failed'; });
     const via = strade(conn, conn.metadata?.ponte, false); via.trovato();
     const t = tubo(via, m => {
-      if (dentro) { if (m.t === 'risposta') attese.get(m.id)?.(m.v); return; }
+      if (dentro) { if (m.t === 'risposta') attese.get(m.id)?.(m.v); else if (m.t === 'reazione') reazione?.(m.n); return; }
       if (m.t !== 'ciao') return;
       // la chiave riconosce chi rientra: può prendere il posto del suo vecchio collegamento anche se non risulta ancora caduto. Da un altro dispositivo la chiave non c'è: allora il vecchio deve essere muto da un po'
       const no = m.v !== VERSIONE ? 'versione' : ospite && m.chiave !== chiave && ospite.muto() < SOSPETTO ? 'piena' : '';
@@ -98,6 +99,8 @@ export async function apriStanza(codice, { chiave = '', accogli, caduta, stato }
   return {
     get presente() { return !!ospite; },
     invia: m => { ricorda(m); ospite?.invia(m); },
+    /** Messaggio di passaggio: chi rientra non lo rivede. */
+    avvisa: m => ospite?.invia(m),
     /** Una domanda all'altro giocatore. Resta valida se cade: la ritrova quando rientra. */
     domanda: m => new Promise(ok => {
       const id = marca + ++n, d = { ...m, id };

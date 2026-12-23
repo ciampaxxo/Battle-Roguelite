@@ -1,5 +1,6 @@
 // Campo di lotta: la scena animata di Pokémon Showdown (engine/scena.js) con testi italiani e barre dei PS del gioco.
-import { Battle, BattleScene, PokemonSprite, Dex as DexVista } from './engine/scena.js';
+import { Battle, BattleScene, PokemonSprite, BattleSound, Dex as DexVista } from './engine/scena.js';
+import { verso } from './suoni.js';
 import { Dex, toID } from './engine/showdown.js';
 import { MISURE } from './engine/sprite.js';
 
@@ -12,6 +13,7 @@ window.BattlePokemonSprites = MISURE;
 window.BattlePokemonIconIndexes = window.BattlePokemonIconIndexesLeft = {};
 window.BattleText = { en: {} };
 DexVista.prefs = () => undefined;
+BattleSound.verso = verso;
 
 const VOCI = {
   'Super-effective': 'Superefficace', Resisted: 'Poco efficace', 'Critical hit': 'Brutto colpo', Immune: 'Immune', Missed: 'Mancato', Failed: 'Fallita', Protected: 'Protetto', Blocked: 'Bloccato',
@@ -43,6 +45,7 @@ B.updateGen = function () {
   this.backdropImage = `sprites/gen6bgs/bg-${SFONDO}.jpg`;
   if (this.$bg) this.$bg.css('background-image', `url(img/${this.backdropImage})`);
 };
+// la musica la sceglie il gioco (suoni.js), non la scena
 B.setBgm = B.updateBgm = B.rollBgm = B.resetBgm = () => {};
 B.getSidebarHTML = () => '';
 B.weatherLeft = B.sideConditionsLeft = () => '';
@@ -86,7 +89,7 @@ export function creaCampo({ cornice, sfondo, nome, tipi, alTesto, veloce }) {
   };
   const adatta = () => { const k = cornice.parentElement.clientWidth / 640; cornice.style.transform = `scale(${k})`; cornice.parentElement.style.height = 360 * k + 'px'; };
   adatta(); window.addEventListener('resize', adatta);
-  const velocita = v => { vista.messageFadeTime = v ? 40 : 160; vista.messageShownTime = v ? 1 : 120; scena.updateAcceleration(); };
+  const velocita = v => { vista.messageFadeTime = v ? 60 : 160;      /* sotto 50 la scena usa animazioni generiche al posto di quelle delle mosse */ vista.messageShownTime = v ? 1 : 120; scena.updateAcceleration(); };
   velocita(veloce);
   return {
     velocita,

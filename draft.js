@@ -1,7 +1,7 @@
 // Modalità Draft: si costruisce la squadra a turni (Pokémon, abilità, mosse, EV e IV, nature, strumenti), poi si lotta.
 // Abilità e mosse sono casuali e qualsiasi Pokémon può averle. Tre sfide: contro il computer, scalata, amico online.
 import { Battle, Dex } from './engine/showdown.js';
-import { TIPI, MOSSE_INUTILI, miei, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, iconaPoke, cartaPoke, cartaMossa, statHTML, tipoIco, TOCCO, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa, SHINY } from './comune.js';
+import { bilancio, TIPI, MOSSE_INUTILI, miei, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, iconaPoke, cartaPoke, cartaMossa, statHTML, tipoIco, TOCCO, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa, SHINY } from './comune.js';
 import { strumentiUtili } from './strumenti.js';
 import { nuovoCodice, apriStanza, entraStanza } from './rete.js';
 
@@ -31,10 +31,10 @@ for (const id of POOL) if (Dex.species.get(id).baseSpecies !== 'Arceus') SPECIE[
 // Ultracreature: non sono nei giochi di nona generazione, ma il motore le conosce
 for (const id of ['nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'naganadel', 'stakataka', 'blacephalon']) SPECIE.speciale.push(id);
 // megapietre: specie → pietre. Solo le Megaevoluzioni classiche, senza i leggendari più forti
-const PIETRE = {};
+export const PIETRE = {};
 for (const it of Dex.items.all()) if (it.megaStone && it.isNonstandard === 'Past') for (const nome of Object.keys(it.megaStone)) { const x = Dex.species.get(nome); if (!conTag(x, 'Restricted Legendary')) (PIETRE[x.id] ||= []).push(it.name); }
 for (const id in PIETRE) if (gruppo(id) !== 'leggendario') SPECIE.mega.push(id);
-const CRISTALLI = {}; for (const it of Dex.items.all()) if (it.zMoveType) CRISTALLI[it.zMoveType] = it.name;
+export const CRISTALLI = {}; for (const it of Dex.items.all()) if (it.zMoveType) CRISTALLI[it.zMoveType] = it.name;
 const naturali = specie => [...new Set(Object.values(Dex.species.get(specie).abilities).map(a => Dex.abilities.get(a).id))];
 /** Che cosa esce in ogni giro, uguale per tutti e due i giocatori: con le regole attive un giro di soli leggendari, uno di soli leggendari più forti e uno di sole specie che megaevolvono; sempre due giri con uno speciale tra le tre proposte. */
 const creaPiano = (n, R) => mischia([...(R.leg ? ['leggendario'] : []), ...(R.forti ? ['supremo'] : []), ...(R.mega ? ['mega'] : []), 'speciale', ...(n > 3 ? ['speciale'] : []), ...Array(n).fill('comune')].slice(0, n));
@@ -313,28 +313,29 @@ const inOrdine = (sq, capo) => [sq[capo], ...sq.filter((_, i) => i !== capo)].ma
 let campoAttivo = null;
 /** Una lotta. Risolve con 0 (vince il primo giocatore), 1 oppure null (pareggio). */
 /** Lotta con le regole scelte: Mega e mosse Z dipendono solo dagli strumenti, il Dynamax va riacceso perché il motore lo limita all'ottava generazione. */
-function creaLotta(R = {}, seme) {      // con lo stesso seme e le stesse scelte la lotta si ripete identica
+export function creaLotta(R = {}, seme) {      // con lo stesso seme e le stesse scelte la lotta si ripete identica
   const battle = new Battle({ seed: seme, formatid: FORMATO + (R.tera ? '' : '@@@Terastal Clause') });
   if (R.dyn) {
     const inizio = battle.start;
-    battle.start = function () { for (const s of this.sides) { s.dynamaxUsed = false; s.canDynamaxNow = () => !s.dynamaxUsed; } return inizio.call(this); };
+    battle.start = function () { for (const s of R.dyn === 'p1' ? [this.p1] : this.sides) { s.dynamaxUsed = false; s.canDynamaxNow = () => !s.dynamaxUsed; } return inizio.call(this); };
   }
   return battle;
 }
-async function lottaDraft({ regole, squadre, nomi, ritr, sotto, sfondo, rete, valido, ripresa, salva }) {
+async function lottaDraft({ regole, squadre, nomi, ritr, sotto, sfondo, rete, valido, ripresa, salva, conti, brano = 'rivale' }) {
   const battle = creaLotta(regole, ripresa?.seme);
   if (ripresa) { ripresa.seme ??= battle.prngSeed; salva(); }
   battle.setPlayer('p1', { name: 'G1', team: squadre[0] });
   battle.setPlayer('p2', { name: 'G2', team: squadre[1] });
-  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, sfondo, resa: true, intro: `${esc(nomi[g])} ti sfida!` });
+  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, sfondo, resa: true, intro: `${esc(nomi[g])} ti sfida!`, musica: brano });
   rete?.invia({ t: 'lotta', info: info(0) });
-  const campo = campoAttivo = apriLotta(info(1));
+  const campo = campoAttivo = apriLotta({ ...info(1), reagisci: rete && (n => rete.avvisa({ t: 'reazione', n })) });
   // si suggerisce l'efficacia solo dai tipi visibili: abilità e strumenti dell'avversario restano nascosti
   const visto = s => { const p = s.active[0]; return p && { types: (p.illusion || p).getTypes() }; };
   await conduci(battle, campo, rete ? async i => String(await rete.domanda({ t: 'chiedi', req: battle.p2.activeRequest, nemico: visto(battle.p1), mio: miei(battle.p2), errore: i > 0 })).slice(0, 40) : async () => sceltaBotLotta(battle),
     { nemico: () => visto(battle.p2), dopo: rete ? da => rete.invia({ t: 'righe', righe: righeDa(battle.log, da, 'p2') }) : undefined, annullata: () => !valido(), registro: ripresa?.scelte, salva });
   if (!valido()) return null;
   const esito = battle.winner === 'G1' ? 0 : battle.winner === 'G2' ? 1 : null;
+  if (conti) bilancio(battle.log).forEach((l, i) => { for (const [n, x] of Object.entries(l)) { const c = conti[i][n] ||= { ko: 0, danni: 0 }; c.ko += x.ko; c.danni += x.danni; } });
   rete?.invia({ t: 'finelotta', esito });
   await fineLotta(campo, esito === null ? null : esito === 0);
   return esito;
@@ -409,24 +410,49 @@ async function serie(P, rete, valido) {
       if (!valido()) return;
       P.lotta = { capi, scelte: [] };
     }
-    const { capi } = P.lotta;
-    const e = await lottaDraft({ regole: P.regole, squadre: P.squadre.map((q, i) => inOrdine(q, capi[i])), nomi: P.nomi, ritr: P.ritr, sotto: punteggio(), sfondo: P.sfondo, rete, valido, ripresa: P.lotta, salva: () => { if (valido()) salva(P); } });
+    const { capi } = P.lotta; P.conti ??= [{}, {}];
+    const e = await lottaDraft({ regole: P.regole, squadre: P.squadre.map((q, i) => inOrdine(q, capi[i])), nomi: P.nomi, ritr: P.ritr, sotto: punteggio(), sfondo: P.sfondo, rete, valido, conti: P.conti, ripresa: P.lotta, salva: () => { if (valido()) salva(P); } });
     if (!valido()) return;
     P.lotta = null; if (e !== null) P.vittorie[e]++;
     salva(P);
   }
   const vinta = P.vittorie[0] > P.vittorie[1];
-  if (rete) { rete.invia({ t: 'fine', P: perOspite(P) }); cancella(OSPITO); indirizzo(''); }
+  if (rete) { P.id = P.codice + Date.now().toString(36); rete.invia({ t: 'fine', P: { ...perOspite(P), squadre: P.squadre, conti: P.conti, id: P.id } }); ricordaSfida(P, 0); cancella(OSPITO); indirizzo(''); }      // sfida finita: le squadre si scoprono
   else { meta[vinta ? 'vinte' : 'perse']++; salvaMeta(); cancella(); }
   finePartita(P, 0, !!rete);
+}
+/** Una squadra a sfida finita, con quanto ha fatto ogni Pokémon. */
+const conto = (P, l, m) => P.conti?.[l]?.[aSet(m).name];
+function resoconto(P, l) {
+  return `<div class="scelte">${P.squadre[l].map(m => { const c = conto(P, l, m); return scheda(m, P.conti ? `<div class="conto">${c ? `<b>${+c.ko} KO</b><span>${Math.round(c.danni)}% di danni</span>` : '<span>Mai in campo</span>'}</div>` : ''); }).join('')}</div>`;
+}
+function migliore(P, io) {
+  if (!P.conti || !P.squadre[1 - io].length) return '';
+  const [c, m, l] = [0, 1].flatMap(l => P.squadre[l].map(m => [conto(P, l, m), m, l])).filter(x => x[0]).sort((a, b) => b[0].ko - a[0].ko || b[0].danni - a[0].danni)[0] || [];
+  return c ? `<div class="ripresa migliore">${iconaPoke(m.specie)}<span class="chi"><b>Migliore: ${esc(Dex.species.get(m.specie).name)} ${l === io ? '(tuo)' : `(di ${esc(P.nomi[l])})`}</b><small>${+c.ko} KO e ${Math.round(c.danni)}% di danni. 100% equivale a tutti i PS di un Pokémon.</small></span></div>` : '';
 }
 function finePartita(P, io, online) {
   const vinta = P.vittorie[io] > P.vittorie[1 - io];
   app.innerHTML = `${testata(vinta ? 'Hai vinto la sfida!' : `Vince ${esc(P.nomi[1 - io])}`, `${P.vittorie[io]} a ${P.vittorie[1 - io]}`)}
-    <h2>La tua squadra</h2><div class="scelte">${P.squadre[io].map(m => scheda(m)).join('')}</div>
+    ${migliore(P, io)}<h2>La tua squadra</h2>${resoconto(P, io)}
+    ${P.squadre[1 - io].length ? `<h2>La squadra di ${esc(P.nomi[1 - io])}</h2>${resoconto(P, 1 - io)}` : ''}
     <div class="piede">${online && io === 0 ? '<button class="pri" id="ancora">Nuova draft con lo stesso amico</button>' : ''}<button id="ok" class="${online && io === 0 ? '' : 'pri'}">Torna al menu</button></div>
     ${online && io === 1 ? `<p class="mu">Se resti qui, ${esc(P.nomi[0])} può iniziare un'altra draft.</p>` : ''}`;
   $('#ok').addEventListener('click', homeDraft); scrollTo(0, 0);
+}
+
+// ---------- storico delle sfide con gli amici ----------
+const STORICO = 'draft-storico';
+function ricordaSfida(P, io) {
+  const l = leggi(STORICO) || [], id = P.id || P.nomi.join() + P.vittorie.join(); if (l.some(x => x.id === id)) return;      // chi rientra riceve di nuovo la fine
+  l.unshift({ id, quando: Date.now(), altro: P.nomi[1 - io], io: P.vittorie[io], suo: P.vittorie[1 - io], mia: P.squadre[io].map(m => m.specie), sua: P.squadre[1 - io].map(m => m.specie) });
+  localStorage.setItem(STORICO, JSON.stringify(l.slice(0, 200)));
+}
+function storico() {
+  const l = leggi(STORICO) || []; if (!l.length) return '';
+  const amici = new Map(); for (const x of l) { const k = x.altro.toLowerCase(); if (!amici.has(k)) amici.set(k, []); amici.get(k).push(x); }
+  const fila = s => `<span class="fila">${s.map(x => iconaPoke(x)).join('')}</span>`;
+  return `<h2>Le vostre sfide</h2><div class="elenco storico">${[...amici.values()].map(v => { const si = v.filter(x => x.io > x.suo).length; return `<details><summary><b>${esc(v[0].altro)}</b><span>${si} ${si === 1 ? 'vinta' : 'vinte'}, ${v.length - si} ${v.length - si === 1 ? 'persa' : 'perse'}</span></summary>${v.slice(0, 20).map(x => `<div class="incontro"><b class="${x.io > x.suo ? 'si' : 'no'}">${x.io > x.suo ? 'Vinta' : 'Persa'} ${+x.io} a ${+x.suo}</b><small>${new Date(x.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</small>${fila(x.mia)}${fila(x.sua)}</div>`).join('')}</details>`; }).join('')}</div>`;
 }
 
 // ---------- scalata draft ----------
@@ -439,7 +465,7 @@ async function scalata(P, valido) {
     salva(P);
     const stato = `Avversario ${P.vinte + 1} di ${AVVERSARI.length}, ${P.vite === 1 ? 'ultima vita' : P.vite + ' vite'}`;
     const capo = await scegliCapo(P, 0, stato);
-    const e = await lottaDraft({ regole: P.regole, squadre: [inOrdine(P.squadre[0], capo), P.avv.squadra.map(aSet)], nomi: ['Tu', P.avv.nome], ritr: [null, P.avv.ritr], sotto: stato, sfondo: P.avv.sfondo, valido });
+    const e = await lottaDraft({ regole: P.regole, squadre: [inOrdine(P.squadre[0], capo), P.avv.squadra.map(aSet)], nomi: ['Tu', P.avv.nome], ritr: [null, P.avv.ritr], sotto: stato, sfondo: P.avv.sfondo, valido, brano: ultimo ? 'campione' : P.vinte >= 6 ? 'rivale' : 'allenatore' });
     if (!valido()) return;
     if (e === 0) { P.vinte++; P.avv = null; meta.record = Math.max(meta.record, P.vinte); salvaMeta(); if (P.vinte < AVVERSARI.length) P.ritocco = { carte: carteRitocco(P) }; }
     else if (e === 1) P.vite--;
@@ -534,7 +560,7 @@ function menuOnline(codice = '', errore = '') {
     ${opzioni()}<p><button class="pri grande" id="crea">Crea la stanza</button></p>`}
     <h2>Entra con un codice</h2>
     <div class="riga"><input id="cod" class="cod" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Codice della stanza" placeholder="CODICE" value="${esc(codice)}"><button id="entra" class="${codice ? 'pri' : ''}">Entra</button></div>
-    <p class="mu">Per farvi incontrare si usa il servizio pubblico PeerJS; poi le scelte passano direttamente tra voi o, se le vostre reti non lo permettono, cifrate da un server pubblico. Se la pagina si chiude o cade la rete, si rientra con lo stesso link o codice e si riprende da dove eravate.</p>`;
+    <p class="mu">Per farvi incontrare si usa il servizio pubblico PeerJS; poi le scelte passano direttamente tra voi o, se le vostre reti non lo permettono, cifrate da un server pubblico. Se la pagina si chiude o cade la rete, si rientra con lo stesso link o codice e si riprende da dove eravate.</p>${storico()}`;
   let n = 3;
   ascoltaOpzioni(); ascoltaRiprese(() => menuOnline(codice));
   app.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; app.querySelectorAll('[data-n]').forEach(x => { x.setAttribute('aria-pressed', x === b); }); }));
@@ -577,6 +603,7 @@ async function stanza(P) {
         const nome = nomeSicuro(ciao.nome, 'Amico'), torna = !!P.nomi[1]; P.nomi[1] ||= nome === P.nomi[0] ? nome + ' 2' : nome; P.chiave = String(ciao.chiave); if (!finita) salva(P);
         avvisoRete(''); if (torna) toast(`${P.nomi[1]} è di nuovo in partita`); arrivato(); return { nome: P.nomi[0] };
       },
+      reazione: n => { if (valido()) campoAttivo?.reazione(n); },
       caduta: () => { if (valido()) finita ? avvisoRete(`${esc(P.nomi[1])} ha lasciato la stanza.`) : manca(); },
       stato: x => {
         if (!valido()) return;
@@ -615,11 +642,11 @@ async function entra(codice, nome) {
     altro: ({ altro: a }) => aggiornaAltro(a),
     capo: ({ P, id }) => { inGioco(); const ok = rispondi(id); scegliCapo(P, 1, P.serie === 1 ? 'Lotta unica' : `Al meglio di ${P.serie}: ${P.vittorie[1]} a ${P.vittorie[0]}`).then(c => { ok(c); if (!campo) attesa(`In attesa di ${esc(altro)}…`); }); },
     attesa: () => attesa(`In attesa di ${esc(altro)}…`),
-    lotta: ({ info }) => { campo = campoAttivo = apriLotta({ ...info, intro: `${esc(info.nome)} ti sfida!` }); },
+    lotta: ({ info }) => { campo = campoAttivo = apriLotta({ ...info, intro: `${esc(info.nome)} ti sfida!`, reagisci: n => rete.invia({ t: 'reazione', n }) }); },
     righe: ({ righe }, subito) => { campo.attesa(''); return campo.mostra(righe, subito); },
     chiedi: ({ req, nemico, mio, errore, id }) => { if (errore) toast('Scelta non valida'); const c = campo, ok = rispondi(id); c.chiedi(req, nemico, mio).then(v => { c.attesa('In attesa dell\'avversario…'); ok(v); }); },
     finelotta: ({ esito }) => { const c = campo; campo = null; return fineLotta(c, esito === null ? null : esito === 1).then(() => attesa('In attesa dell\'altro giocatore…')); },
-    fine: ({ P }) => { finita = true; cancella(OSPITE); indirizzo(''); finePartita(P, 1, true); },
+    fine: ({ P }) => { finita = true; if (P.squadre[0].length) ricordaSfida(P, 1); cancella(OSPITE); indirizzo(''); finePartita(P, 1, true); },
   };
   const esegui = (m, subito) => { const g = giro; coda = coda.then(() => valido() && g === giro && fai[m.t]?.(m, subito)).catch(e => console.error(e)); };
   const MOTIVI = {
@@ -638,6 +665,7 @@ async function entra(codice, nome) {
       fase: x => { if ((x === 'trovata' || x === 'ponte') && cerca.textContent === BLOCCATO) return; cerca.textContent = FASI[x]; },      // il consiglio resta leggibile mentre si riprova
       dentro: b => { altro = nomeSicuro(b.nome, 'Amico'); avvisoRete(''); if (!finita) inGioco(); },
       messaggio: m => {
+        if (m.t === 'reazione') return void campo?.reazione(m.n);      // subito, senza aspettare le animazioni
         if (m.t !== 'copione') return esegui(m);
         giro++; campoAttivo?.chiudi(); campo = campoAttivo = null; coda = Promise.resolve(); m.lista.forEach(x => esegui(x, true));
       },

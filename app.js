@@ -1,5 +1,7 @@
 // App installabile, aggiornamenti e pagina Impostazioni.
 import { provaPonte } from './ponte.js';
+import { suoni, regola, verso } from './suoni.js';
+import { esportaProgressi, leggiProgressi, applicaProgressi, riassunto } from './salvataggio.js';
 import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
 
 const META = document.querySelector('meta[name=versione]');
@@ -76,10 +78,10 @@ async function mostraSprite(errore = '') {
   }
   const giro = ++ultimaMostra, { byte, tutti, no } = await mancanti().catch(() => ({ tutti: [], no: [] })); if (giro !== ultimaMostra || !$('#sprite')) return;
   const mega = Math.round(byte / 1e6 * no.length / tutti.length), ho = tutti.length - no.length;
-  e.innerHTML = !tutti.length ? '<p class="mu">Ora non riesco a controllare gli sprite scaricati.</p>' : `${errore ? `<p class="errore" role="alert">${errore}</p>` : ''}<p>${no.length ? `Gli sprite dei Pokémon si salvano man mano che li incontri: ne hai ${ho} su ${tutti.length}. Senza connessione, al posto degli altri vedi un Sostituto.` : `Hai tutti i ${tutti.length} sprite: puoi giocare ovunque.`}</p>
-    <div class="riga">${no.length ? `<button class="pri" id="scarica">Scarica ${ho > 20 ? 'gli altri' : 'tutti gli sprite'} (${mega} MB)</button>` : ''}${ho > 20 ? '<button class="lieve" id="svuota">Libera spazio</button>' : ''}</div>`;
+  e.innerHTML = !tutti.length ? '<p class="mu">Ora non riesco a controllare che cosa è già scaricato.</p>' : `${errore ? `<p class="errore" role="alert">${errore}</p>` : ''}<p>${no.length ? `Sprite e suoni si salvano man mano che li incontri: ne hai ${ho} su ${tutti.length}. Senza connessione, al posto degli altri sprite vedi un Sostituto e gli altri suoni tacciono.` : `Hai tutti gli sprite e i suoni: puoi giocare ovunque.`}</p>
+    <div class="riga">${no.length ? `<button class="pri" id="scarica">Scarica ${ho > 20 ? 'gli altri' : 'sprite e suoni'} (${mega} MB)</button>` : ''}${ho > 20 ? '<button class="lieve" id="svuota">Libera spazio</button>' : ''}</div>`;
   $('#scarica')?.addEventListener('click', scarica);
-  $('#svuota')?.addEventListener('click', async () => { if (!confirm('Cancellare gli sprite scaricati da questo dispositivo? I progressi restano, e con la connessione tornano da soli.')) return; await caches.delete(GRAFICA); mostraSprite(); });
+  $('#svuota')?.addEventListener('click', async () => { if (!confirm('Cancellare sprite e suoni scaricati da questo dispositivo? I progressi restano, e con la connessione tornano da soli.')) return; await caches.delete(GRAFICA); mostraSprite(); });
 }
 
 // ---------- impostazioni ----------
@@ -87,23 +89,42 @@ export function impostazioni() {
   const rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
   const guida = aperta() ? '<p>Stai usando l\'app installata.</p>'
     : window.invitoApp ? `<p>${INVITO}</p><div class="riga"><button class="pri" id="installa">Installa</button></div>`
-    : IOS ? `<p>${INVITO}</p><ol><li>Apri questa pagina con Safari.</li><li>Tocca <b>Condividi</b>, il quadrato con la freccia in su. Se non c\'è, è nel menu con i tre puntini.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li></ol><p class="mu">Su iPhone e iPad l'app installata tiene i progressi separati da Safari: lì si ricomincia da zero.</p>`
+    : IOS ? `<p>${INVITO}</p><ol><li>Apri questa pagina con Safari.</li><li>Tocca <b>Condividi</b>, il quadrato con la freccia in su. Se non c\'è, è nel menu con i tre puntini.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li></ol><p class="mu">Su iPhone e iPad l'app installata tiene i progressi separati da Safari: per portarli con te usa "Sposta i progressi" qui sotto.</p>`
     : `<p>${INVITO}</p><p>Apri il menu del browser (Chrome o Edge) e scegli <b>Installa</b> o <b>Aggiungi a schermata Home</b>. Con Safari su Mac: <b>Condividi</b>, poi <b>Aggiungi al Dock</b>.</p><p class="mu">Se l'hai già installata, la trovi tra le tue app.</p>`;
   app.innerHTML = `${testataCon('skypillar', 'Impostazioni', '', '<button id="modi" class="ind">Modalità</button>')}
     <div class="imp" id="imp">
       <section><h2>App</h2>${guida}</section>
-      <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo gli sprite scaricati…</p></div><p class="mu">Solo la draft con un amico ha sempre bisogno della connessione.</p></section>
+      <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo che cosa è già scaricato…</p></div><p class="mu">Solo la draft con un amico ha sempre bisogno della connessione.</p></section>
+      <section><h2>Suoni</h2><label class="opzione"><span><b>Suoni attivi</b><small>Musica e versi si sentono durante le lotte.</small></span><input type="checkbox" role="switch" id="attivi" ${suoni.attivi ? 'checked' : ''}></label>
+        <label class="volume">Musica<input type="range" id="v-musica" min="0" max="100" value="${Math.round(suoni.musica * 100)}"></label><label class="volume">Versi dei Pokémon<input type="range" id="v-versi" min="0" max="100" value="${Math.round(suoni.versi * 100)}"></label></section>
+      <section><h2>Sposta i progressi</h2><p>Qui hai ${riassunto()}.</p><p class="mu">Copia il codice su questo dispositivo e incollalo sull'altro, per esempio da Safari all'app installata.</p>
+        <div class="riga"><button class="pri" id="p-copia">Copia il codice</button><button id="p-file">Salva in un file</button></div>
+        <details><summary>Ho un codice o un file da un altro dispositivo</summary><textarea id="p-testo" rows="3" placeholder="Incolla qui il codice" aria-label="Codice dei progressi" autocomplete="off" spellcheck="false"></textarea><p class="errore" id="p-errore" role="alert" hidden></p><div class="riga"><button class="pri" id="p-carica">Carica il codice</button><label class="bottone">Apri un file<input type="file" id="p-apri" accept=".txt,text/plain" hidden></label></div></details></section>
       <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
       <section><h2>Partite online</h2><p>Se le vostre reti bloccano il collegamento diretto, la partita passa cifrata da un server pubblico.</p><p class="mu" id="esitoponte" role="status">Controlla che da qui sia raggiungibile.</p><div class="riga"><button id="provaponte">Prova il ponte</button></div></section>
       <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
     </div>`;
+  $('#attivi').addEventListener('change', e => regola({ attivi: e.target.checked }));
+  $('#v-musica').addEventListener('input', e => regola({ musica: e.target.value / 100 }));
+  $('#v-versi').addEventListener('change', e => { regola({ versi: e.target.value / 100 }); verso('audio/cries/pikachu.mp3'); });      // si sente subito quanto è forte
+  $('#p-copia').addEventListener('click', async () => { const c = await esportaProgressi(); try { await navigator.clipboard.writeText(c); toast('Codice copiato'); } catch { prompt('Copia il codice:', c); } });
+  $('#p-file').addEventListener('click', async () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await esportaProgressi()], { type: 'text/plain' })); a.download = `roguelite-progressi-${new Date().toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  const carica = async testo => {
+    const e = $('#p-errore'); e.hidden = true;
+    try { const x = await leggiProgressi(testo); if (!confirm(`Il codice del ${new Date(x.quando).toLocaleDateString('it-IT')} contiene: ${riassunto(x.d)}.\n\nPrende il posto di ciò che hai qui: ${riassunto()}. Continuo?`)) return; applicaProgressi(x); location.reload(); }
+    catch (er) { e.textContent = er.message; e.hidden = false; }
+  };
+  $('#p-carica').addEventListener('click', () => carica($('#p-testo').value));
+  $('#p-apri').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) carica(f.size < 5e6 ? await f.text() : ''); });
   $('#provaponte').addEventListener('click', async e => {
     const b = e.currentTarget, p = $('#esitoponte'); b.disabled = true; p.textContent = 'Provo i server…';
     const [si, tutti] = await provaPonte(); b.disabled = false;
     p.textContent = si ? `Funziona: rispondono ${si} server su ${tutti}.` : 'Da questa rete non risponde nessun server. Prova con un\'altra connessione.';
   });
   scrollTo(0, 0); ascoltaApp();
-  if ('caches' in window) mostraSprite(); else $('#sprite').innerHTML = '<p class="mu">Questo browser non può salvare gli sprite.</p>';
+  if ('caches' in window) mostraSprite(); else $('#sprite').innerHTML = '<p class="mu">Questo browser non può salvare sprite e suoni.</p>';
   $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita'))); $('#controlla')?.addEventListener('click', controlla);
   app.querySelectorAll('[data-rap]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(CHIAVE_RAPIDA, b.dataset.rap); app.querySelectorAll('[data-rap]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
 }

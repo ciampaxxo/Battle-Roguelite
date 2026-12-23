@@ -12,14 +12,16 @@ const VUOTI = {
   'client-main': 'export const Config = { routes: {} }; export const PS = undefined;',
   'battle-tooltips': 'export class BattleTooltips { constructor(){} listen(){} hideTooltip(){} tooltipAttrs(){ return ""; } }',
   'battle-teams': 'export const Teams = { unpack(){ return []; }, pack(){ return ""; } };',
-  'battle-sound': 'export const BattleSound = { setMute(){}, playEffect(){}, loadBgm(){ return null; }, deleteBgm(){} };',
+  'battle-sound': 'export const BattleSound = { setMute(){}, verso: null, playEffect(url){ this.verso?.(url); }, loadBgm(){ return null; }, deleteBgm(){} };',
 };
 await esbuild.build({
   stdin: {
     contents: `import './prima';
 import './battle-animations-moves.ts'; // per prima: usa le tabelle di battle-animations
 export { Battle, Pokemon } from './battle.ts';
-export { BattleScene, PokemonSprite } from './battle-animations.ts';
+export { BattleScene, PokemonSprite, BattleOtherAnims, BattleStatusAnims } from './battle-animations.ts';
+export { BattleMoveAnims } from './battle-animations-moves.ts';
+export { BattleSound } from './battle-sound.ts';
 export { Dex } from './battle-dex.ts';`,
     resolveDir: src, loader: 'ts',
   },
@@ -36,6 +38,8 @@ export { Dex } from './battle-dex.ts';`,
       return { contents: t, loader: 'ts', resolveDir: src };
     });
     cambia('battle-dex', [[/resourcePrefix = \(\(\) => \{[\s\S]*?\}\)\(\);/, "resourcePrefix = 'img/';"], [/fxPrefix = \(\(\) => \{[\s\S]*?\}\)\(\);/, "fxPrefix = 'img/fx/';"]]);
+    // gli sfondi lampo di alcune mosse (Forza Lunare, Dragobolide…) sono scritti con l'indirizzo completo del sito
+    cambia('battle-animations-moves', [[/https:\/\/\$\{Config\.routes\.client\}\//g, 'img/']]);
     cambia('battle-animations', [[/if \(!window\.Dex \|\| !Dex\.resourcePrefix\) return;/, '']]);
     b.onLoad({ filter: /.*/, namespace: 'finto' }, a => ({ contents: a.path === 'prima' ? "import $ from 'jquery'; window.$ = window.jQuery = $;" : VUOTI[a.path], loader: 'js', resolveDir: path.resolve(moduli, '..') }));
   } }],
