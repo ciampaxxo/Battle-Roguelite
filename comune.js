@@ -65,8 +65,9 @@ export function sprite(specie, shiny) {
 export const miniatura = (specie, cls = '') => `<span class="ritr ${cls}"><img src="${sprite(specie)}" alt="" loading="lazy"></span>`;
 export function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 40x30, 12 per riga
   const s = Dex.species.get(specie), n = ICONE[s.id] ?? s.num;
-  return `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
+  return iconaFoglio(n, cls);
 }
+export const iconaFoglio = (n, cls = '') => `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
 export const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
 export const iconaStrum = item => PER_ABILITA[item] ? png(PER_ABILITA[item][1]) : item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
 export const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;

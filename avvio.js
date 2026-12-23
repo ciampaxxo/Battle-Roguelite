@@ -1,13 +1,13 @@
 // Pagina iniziale: scelta tra la Scalata (roguelite) e la Draft.
-import { $, app, sprite, testataCon } from './comune.js';
+import { $, app, testataCon } from './comune.js';
 import { home } from './gioco.js';
 import { homeDraft, entraDaLink } from './draft.js';
-import { copertina } from './copertina.js';
+import { copertina, spriteCopertina } from './copertina.js';
 import { VERSIONE, strisciaApp, ascoltaApp, impostazioni } from './app.js';
 
 function scegliModalita() {
   history.replaceState(null, '', location.pathname + location.search.replace(/[?&]stanza=[^&]*/, ''));
-  const eroi = l => `<div class="eroi">${l.map(x => `<img src="${sprite(x)}" alt="">`).join('')}</div>`;
+  const eroi = l => `<div class="eroi">${l.map(x => `<img src="${spriteCopertina(x)}" alt="">`).join('')}</div>`;
   const carta = (id, sfondo, titolo, testo, l) => `<button class="modo" id="${id}" style="background-image:url(img/sprites/gen6bgs/bg-${sfondo}.jpg)">${eroi(l)}<span class="tit"><b>${titolo}</b><span>${testo}</span></span></button>`;
   app.innerHTML = `${testataCon('skypillar', 'Battle Roguelite', 'A cosa vuoi giocare?', '<button id="impost">Impostazioni</button>')}
     <div class="modi">

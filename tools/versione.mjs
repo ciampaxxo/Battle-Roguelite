@@ -7,7 +7,7 @@ import { execFileSync } from 'child_process';
 const leggi = f => fs.readFileSync(f, 'utf8'), sha = x => createHash('sha1').update(x).digest('hex').slice(0, 8), v = f => f + '?v=' + sha(fs.readFileSync(f));
 const pubblicato = f => { try { return execFileSync('git', ['show', 'origin/main:' + f], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 }); } catch { return ''; } };
 const albero = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? albero(`${d}/${x.name}`) : [`${d}/${x.name}`]);
-const SPRITE = ['ani', 'ani-back', 'gen5', 'gen5-back'].map(d => 'img/sprites/' + d), PESANTI = /^img\/sprites\/(ani|gen5)/;
+const SPRITE = ['ani', 'ani-back', 'gen5', 'gen5-back'].map(d => 'img/sprites/' + d), PESANTI = /^img\/sprites\/(ani|gen5|pokedex)/;
 
 // elenco degli sprite per "Scarica tutti gli sprite" (gli shiny si salvano quando si vedono)
 const elenco = Object.fromEntries([...SPRITE, 'audio', 'audio/cries'].map(d => [d, fs.readdirSync(d).filter(x => x.includes('.'))])), nomi = Object.entries(elenco).flatMap(([d, l]) => l.map(x => `${d}/${x}`));
