@@ -5,7 +5,7 @@ import { PIETRE, CRISTALLI, creaLotta } from './draft.js';
 import { formaBase, evoluzioni, livelloEvoluzione, stadio, forza, BASI, PICCOLI, SPECIALI as LEGGENDARI, NEL_DEX } from './linee.js';
 import { copertina, spriteCopertina } from './copertina.js';
 import { POKEDEX } from './engine/pokedex.js';
-import { testataCon, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, MOSSE_INUTILI, PER_ABILITA, SHINY, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, volto, iconaPoke, iconaFoglio, tipoIco, coloreTipo, dAbil, cartaPoke, cartaMossa, barraPS, statHTML, TOCCO, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
+import { testataCon, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, MOSSE_INUTILI, MOSSE_DOPPIO, PER_ABILITA, SHINY, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, volto, iconaPoke, iconaFoglio, tipoIco, coloreTipo, dAbil, cartaPoke, cartaMossa, barraPS, statHTML, TOCCO, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
 
 const N_MAPPE = 10, SUPER = 8, FINALE = 9;   // 8 palestre, i Superquattro, il Campione
 const CHIAVE_RUN = 'scalata2-run', CHIAVE_GIORNO = 'scalata2-giorno', CHIAVE_META = 'scalata-meta';
@@ -22,8 +22,10 @@ const SBLOCCHI = [
 const DIFFICOLTA = {
   facile: { nome: 'Facile', lv: -2, cura: .6, strum: 0, punti: .7, testo: 'Nemici più bassi di 2 livelli e più PS recuperati dopo ogni vittoria. Meno punti.' },
   normale: { nome: 'Normale', lv: 0, cura: .4, strum: 0, punti: 1, testo: 'Nemici al livello della mappa.' },
-  difficile: { nome: 'Difficile', lv: 2, cura: .25, strum: .25, punti: 1.5, testo: 'Nemici più alti di 2 livelli, più strumenti e meno PS recuperati. Metà punti in più.' },
+  difficile: { nome: 'Difficile', lv: 2, cura: .25, strum: .25, punti: 1.5, testo: 'Lotte in doppio: due Pokémon per parte, e parti con due compagni. Nemici più alti di 2 livelli, più strumenti e meno PS recuperati. Metà punti in più.' },
 };
+/** Mosse senza utilità in questa scalata: quelle che aiutano il compagno servono solo in doppio. */
+const inutile = x => MOSSE_INUTILI.has(x) && !(run?.doppio && MOSSE_DOPPIO.has(x));
 const diff = () => DIFFICOLTA[run?.diff] || DIFFICOLTA.normale;
 
 const luogo = m => m === FINALE ? ['Cima del Campione', 'skypillar'] : m === SUPER ? ['Via dei Superquattro', 'elite4drake'] : AMBIENTI[run?.ambienti?.[m] ?? m];
@@ -161,10 +163,10 @@ const SCARTO = { selvatico: -2, allenatore: 0, elite: 2, leggendario: 3, sfida: 
 const livelloNemico = tipo => Math.max(2, Math.min(100, livRif() + diff().lv + (SCARTO[tipo] || 0)));
 function quantiNemici(tipo) {
   const m = run.mappa;
-  if (tipo === 'selvatico' || tipo === 'leggendario') return 1;
+  if (tipo === 'selvatico' || tipo === 'leggendario') return run.doppio ? 2 : 1;
   if (tipo === 'sfida') return 6;
   if (tipo === 'boss') return m < SUPER ? [2, 3, 3, 4, 4, 5, 5, 6][m] : m === SUPER ? [5, 5, 6, 6][run.boss || 0] : 6;
-  return Math.min(6, [1, 2, 2, 3, 3, 4, 4, 5, 5, 5][m] + (tipo === 'elite' ? 1 : 0) + (m >= 2 && rnd(3) === 0 ? 1 : 0));
+  return Math.max(run.doppio ? 2 : 1, Math.min(6, [1, 2, 2, 3, 3, 4, 4, 5, 5, 5][m] + (tipo === 'elite' ? 1 : 0) + (m >= 2 && rnd(3) === 0 ? 1 : 0)));
 }
 const livelloMedio = () => { const v = run.squadra.map(m => m.set.level); return Math.round(v.reduce((a, b) => a + b, 0) / v.length); };
 const livelloCattura = () => Math.max(3, livRif() - 1);   // come in Pokelike: dipende dalla posizione sulla mappa
@@ -279,15 +281,22 @@ async function sceltaStarter(giorno = '') {
     ${giorno ? '' : miei.length ? `<div class="box">${miei.map(id => `<button class="voce s2${meta.compagniShiny.includes(id) ? ' shiny' : ''}" data-sp="${id}" ${meta.compagniShiny.includes(id) ? 'data-shiny="1"' : ''}>${iconaPoke(id)}<small>${esc(Dex.species.get(id).name)}</small></button>`).join('')}</div>` : '<p class="mu">A ogni medaglia conservi lo stadio base di tutta la squadra, e da qui potrai iniziare con uno di loro. I leggendari si conservano solo vincendo la Lega.</p>'}
     <div class="piede"><button class="pri grande" id="parti" disabled>Scegli un Pokémon</button></div>`;
   segna(opz, 1); segna(opz.filter(id => brilla.has(id)), 1, meta.shiny);
-  let scelto = null, splende = false;
-  app.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { meta.diff = b.dataset.diff; salvaMeta(); $('#dtesto').textContent = DIFFICOLTA[meta.diff].testo; app.querySelectorAll('[data-diff]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  const scelti = [], quanti = () => giorno || meta.diff !== 'difficile' ? 1 : 2;      // a difficile si lotta in doppio: si parte in due
+  const aggiorna = () => {
+    const n = quanti(), b = $('#parti'); while (scelti.length > n) scelti.shift();
+    app.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('sel', scelti.includes(x)));
+    $('.tit h1').textContent = n > 1 ? 'Scegli due compagni' : 'Scegli il primo compagno';
+    b.disabled = scelti.length < n; b.textContent = scelti.length < n ? n === 1 ? 'Scegli un Pokémon' : scelti.length ? 'Scegline un altro' : 'Scegli due Pokémon' : `Parti con ${scelti.map(x => `${Dex.species.get(x.dataset.sp).name}, livello ${livelloCompagno(x.dataset.sp)}`).join(' e ')}`;
+  };
+  app.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { meta.diff = b.dataset.diff; salvaMeta(); $('#dtesto').textContent = DIFFICOLTA[meta.diff].testo; app.querySelectorAll('[data-diff]').forEach(x => x.setAttribute('aria-pressed', x === b)); aggiorna(); }));
   app.querySelectorAll('[data-sp]').forEach(c => c.addEventListener('click', () => {
-    scelto = c.dataset.sp; splende = !!c.dataset.shiny; app.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('sel', x === c));
-    $('#parti').disabled = false; $('#parti').textContent = `Parti con ${Dex.species.get(scelto).name}, livello ${livelloCompagno(scelto)}`;
+    // lo stesso Pokémon può stare sia tra le proposte sia tra i conservati: se ne prende uno solo
+    const k = scelti.findIndex(x => x.dataset.sp === c.dataset.sp), gia = scelti[k] === c; if (k >= 0) scelti.splice(k, 1);
+    if (!gia || quanti() === 1) scelti.push(c); aggiorna();
   }));
   $('#parti').addEventListener('click', () => {
-    const sbl = x => giorno ? 0 : sb(x), m = conSeme('primo' + scelto, () => nuovoMembro(scelto, livelloCompagno(scelto), sbl('strum') ? pesca(STRUMENTI_BASE) : '', splende), giorno);
-    run = conSeme('scalata', () => ({ ...(giorno ? { giorno } : {}), diff: giorno ? 'normale' : meta.diff, mappa: 0, strato: -1, pos: null, grafo: null, medaglie: [], boss: 0, squadra: [m], borsa: { pozione: 2 + sbl('pozioni'), revive: sbl('revive') }, cambi: sbl('cambio'), tipiBoss: tipiCapi(), ambienti: mischia([...AMBIENTI.keys()]).slice(0, 8), capi: mischia([...CAPI.keys()]).slice(0, 8) }), giorno);
+    const sbl = x => giorno ? 0 : sb(x), sq = scelti.map((c, i) => { const id = c.dataset.sp; return conSeme('primo' + id, () => nuovoMembro(id, livelloCompagno(id), sbl('strum') && !i ? pesca(STRUMENTI_BASE) : '', !!c.dataset.shiny), giorno); });
+    run = conSeme('scalata', () => ({ ...(giorno ? { giorno } : {}), diff: giorno ? 'normale' : meta.diff, ...(sq.length > 1 ? { doppio: true } : {}), mappa: 0, strato: -1, pos: null, grafo: null, medaglie: [], boss: 0, squadra: sq, borsa: { pozione: 2 + sbl('pozioni'), revive: sbl('revive') }, cambi: sbl('cambio'), tipiBoss: tipiCapi(), ambienti: mischia([...AMBIENTI.keys()]).slice(0, 8), capi: mischia([...CAPI.keys()]).slice(0, 8) }), giorno);
     meta.scalate++; salvaMeta(); salvaRun(); mappa();
   });
   $('#ind').addEventListener('click', home); scrollTo(0, 0);
@@ -552,9 +561,8 @@ function creaAvversario(tipo, nodo = {}) {
     const tipi = new Set(), scelti = []; for (const id of mischia(pool)) { const t = Dex.species.get(id).types; if (!t.some(x => tipi.has(x))) { t.forEach(x => tipi.add(x)); scelti.push(id); } }
     if (scelti.length >= n) pool = scelti;
   }
-  if (nodo.sp) pool = [nodo.sp];
-  const specie = [];
-  for (const id of mischia(pool)) { if (!specie.some(x => Dex.species.get(x).baseSpecies === Dex.species.get(id).baseSpecies)) specie.push(id); if (specie.length >= n) break; }
+  const specie = nodo.sp ? [nodo.sp] : []; if (nodo.sp) pool = incontri(lv);      // in doppio accanto al selvatico della mappa ce n'è un altro
+  for (const id of mischia(pool)) { if (specie.length >= n) break; if (!specie.some(x => Dex.species.get(x).baseSpecies === Dex.species.get(id).baseSpecies)) specie.push(id); }
   if (tipo === 'boss' && run.mappa >= SUPER) {      // se qualcuno può megaevolversi, entra per ultimo
     let k = specie.findIndex(id => PIETRE[id]); const altro = k < 0 && pool.find(id => PIETRE[id] && !specie.some(x => Dex.species.get(x).baseSpecies === Dex.species.get(id).baseSpecies));
     if (altro) specie[k = 0] = altro; if (k >= 0) specie.push(specie.splice(k, 1)[0]);
@@ -563,7 +571,7 @@ function creaAvversario(tipo, nodo = {}) {
     const capo = tipo === 'boss' && i === specie.length - 1;
     const s = creaSet(id, tipo === 'boss' ? lv - 2 + (capo ? run.mappa ? 2 : 1 : rnd(2)) : lv - rnd(2));
     // strumenti: pochi all'inizio, sempre più frequenti; il capo del capopalestra ne ha sempre uno
-    if (tipo === 'selvatico' || tipo === 'leggendario') { s.item = ''; s.shiny = !!nodo.shiny; }
+    if (tipo === 'selvatico' || tipo === 'leggendario') { s.item = ''; s.shiny = !i && !!nodo.shiny; }
     else if (capo || tipo === 'sfida' || Math.random() < (run.mappa - 1) * .12 + (tipo === 'boss' || tipo === 'elite' ? .2 : 0) + diff().strum) s.item ||= pesca([STRUMENTI_TIPO[Dex.species.get(s.species).types[0]], 'Sitrus Berry', 'Leftovers', ...(run.mappa >= 4 ? ['Life Orb', 'Expert Belt'] : [])]);
     else s.item = '';
     if (capo && run.mappa >= SUPER && PIETRE[Dex.species.get(s.species).id]) s.item = pesca(PIETRE[Dex.species.get(s.species).id]);      // nella Lega l'ultimo Pokémon può megaevolversi
@@ -576,7 +584,7 @@ function creaAvversario(tipo, nodo = {}) {
 async function lotta(nodo) {
   const tipo = nodo.tipo, avv = conSeme('nemico', () => creaAvversario(tipo, nodo));
   const inCampo = run.squadra.filter(m => m.hp > 0);
-  const battle = creaLotta({ tera: true, dyn: run.dyn && 'p1' });      // il Dynamax lo usa solo chi ha trovato il Polsino
+  const battle = creaLotta({ tera: true, doppio: run.doppio, dyn: run.dyn && 'p1' });      // il Dynamax lo usa solo chi ha trovato il Polsino
   battle.setPlayer('p1', { name: 'Tu', team: inCampo.map(m => m.set) });
   battle.p1.pokemon.forEach((p, i) => p.sethp(Math.max(1, Math.round(inCampo[i].hp * p.maxhp))));
   battle.setPlayer('p2', { name: avv.info.selvatico ? 'Selvatico' : avv.info.nome, team: avv.team });
@@ -584,7 +592,7 @@ async function lotta(nodo) {
     ritratto: avv.info.sprite, titolo: avv.info.selvatico ? NODI[tipo][1] : avv.info.titolo + ' ' + avv.info.nome, sotto: luogo(run.mappa)[0],
     musica: tipo === 'boss' ? run.mappa < SUPER ? 'palestra' : run.boss === 4 ? 'campione' : 'superquattro' : ['elite', 'sfida', 'leggendario'].includes(tipo) ? 'rivale' : 'allenatore',
     nome: avv.info.nome, selvatico: avv.info.selvatico, quanti: avv.team.length, sfondo: tipo === 'boss' && run.mappa < SUPER ? 'leaderwallace' : sfondoMappa(),
-    intro: avv.info.selvatico ? `Appare un ${esc(avv.team[0].name)} selvatico${avv.team[0].shiny ? ', ed è <b>shiny</b>' : ''}!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`,
+    intro: avv.info.selvatico ? avv.team[1] ? `Appaiono ${esc(avv.team[0].name)}${avv.team[0].shiny ? ' <b>shiny</b>' : ''} e ${esc(avv.team[1].name)} selvatici!` : `Appare un ${esc(avv.team[0].name)} selvatico${avv.team[0].shiny ? ', ed è <b>shiny</b>' : ''}!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`,
   });
   const { scrivi } = campo;
   function fineLotta() {
@@ -787,7 +795,7 @@ let MOSSE = null, LIVELLI = null, SETS = {};
 const mossePronte = () => caricaMosse().then(() => true, () => { toast('Impossibile caricare le mosse: controlla la connessione'); return false; });
 const caricaMosse = () => LIVELLI ? Promise.resolve() : Promise.all(['mosse', 'livelli', 'set'].map(x => fetch(`engine/${x}.json`).then(r => r.json()))).then(([a, b, c]) => { MOSSE = a; LIVELLI = b; SETS = c; });
 /** Mosse per livello della specie: [livello, mossa], livello 0 = quando si evolve. */
-const livelliDi = specie => { const s = Dex.species.get(specie); return (LIVELLI[s.id] || LIVELLI[Dex.species.get(s.baseSpecies).id] || []).filter(([, x]) => !MOSSE_INUTILI.has(x)); };
+const livelliDi = specie => { const s = Dex.species.get(specie); return (LIVELLI[s.id] || LIVELLI[Dex.species.get(s.baseSpecies).id] || []).filter(([, x]) => !inutile(x)); };
 const SCOMODE = ['focuspunch', 'dreameater', 'belch', 'steelroller', 'lastresort', 'synchronoise', 'burnup', 'doubleshock'];
 const FISICHE = ['swordsdance', 'honeclaws', 'bellydrum', 'bulkup', 'coil', 'curse', 'dragondance', 'tidyup', 'victorydance'], MENTALI = ['nastyplot', 'calmmind', 'quiverdance'];
 /** Tutto ciò che una specie, o una sua evoluzione, può imparare normalmente. */
@@ -797,7 +805,7 @@ function proposteMosse(m, rare) {
   const sp = Dex.species.get(m.set.species), sa = new Set([...note(m), ...(m.nuove || [])]), sue = rare && imparabili(sp.id);
   const tetto = Math.max(75, TETTI[Math.min(4, grado(m.set.level) + 1)]), basso = Math.min(50, tetto - 25);      // un grado sopra quello del suo livello
   const fisico = sp.baseStats.atk >= sp.baseStats.spa, inadatte = fisico ? MENTALI : FISICHE;
-  const tutte = (rare ? Dex.moves.all().filter(mv => mv.exists && !mv.isNonstandard && !mv.isZ && !mv.isMax && !sue.has(mv.id)) : mosseDi(sp.id)).filter(mv => !sa.has(mv.id) && !MOSSE_INUTILI.has(mv.id));
+  const tutte = (rare ? Dex.moves.all().filter(mv => mv.exists && !mv.isNonstandard && !mv.isZ && !mv.isMax && !sue.has(mv.id)) : mosseDi(sp.id)).filter(mv => !sa.has(mv.id) && !inutile(mv.id));
   const attacchi = tutte.filter(mv => mv.category !== 'Status' && (mv.basePower >= basso || mv.priority > 0 && mv.basePower) && mv.basePower * colpi(mv) <= tetto && !mv.flags.charge && !mv.flags.recharge && !mv.selfdestruct && !mv.ohko && !SCOMODE.includes(mv.id));
   const valore = mv => valoreMossa(mv, sp) * (0.7 + Math.random() * 0.6);
   const tipiNoti = new Set(m.set.moves.map(x => Dex.moves.get(x)).filter(mv => mv.category !== 'Status').map(mv => mv.type));

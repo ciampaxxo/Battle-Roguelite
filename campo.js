@@ -41,7 +41,7 @@ function traduci(t) {
 
 const B = BattleScene.prototype, P = PokemonSprite.prototype;
 B.updateGen = function () {
-  this.gen = 9; this.activeCount = 1;
+  this.gen = 9; this.activeCount = this.battle.nearSide?.active.length || 1;
   this.backdropImage = `sprites/gen6bgs/bg-${SFONDO}.jpg`;
   if (this.$bg) this.$bg.css('background-image', `url(img/${this.backdropImage})`);
 };
@@ -55,7 +55,7 @@ B.abilityActivateAnim = function (p, t) { return abilita.call(this, p, traduci(t
 P.getStatbarHTML = function (p) {
   const g = p.gender === 'M' || p.gender === 'F' ? ` <img src="img/fx/gender-${p.gender.toLowerCase()}.png" alt="${p.gender === 'M' ? 'maschio' : 'femmina'}" class="pixelated gen">` : '';
   const nome = String(p.name).replace(/[&<>]/g, '');
-  return `<div class="statbar ${this.isFrontSprite ? 'lstatbar' : 'rstatbar'}" style="display:none"><strong><span class="nm">${nome}</span>${g}<small>Lv ${p.level}</small></strong>
+  return `<div class="statbar ${this.isFrontSprite ? 'lstatbar' : 'rstatbar'}${this.scene.activeCount > 1 ? ' doppio' : ''}" style="display:none"><strong><span class="nm">${nome}</span>${g}<small>Lv ${p.level}</small></strong>
     <div class="hpbar"><div class="prevhp"><div class="hp"></div></div></div><div class="hptext"></div><div class="status"></div></div>`;
 };
 P.updateHPText = function (p) {
@@ -64,6 +64,7 @@ P.updateHPText = function (p) {
 const barra = P.updateStatbar;
 P.updateStatbar = function (...a) {
   barra.apply(this, a);
+  if (this.scene.activeCount > 1) this.$statbar?.toggleClass('posto0', a[0].slot === 0).toggleClass('posto1', a[0].slot === 1);
   this.$statbar?.find('.status span').each((_, e) => {
     if (e.dataset.it) return; e.dataset.it = 1;
     e.innerHTML = SIGLE[e.className] || traduci(e.innerHTML);

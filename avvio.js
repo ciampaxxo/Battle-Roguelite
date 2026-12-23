@@ -1,7 +1,7 @@
-// Pagina iniziale: scelta tra la Scalata (roguelite) e la Draft.
+// Pagina iniziale: scelta tra Scalata (roguelite), Draft e Online.
 import { $, app, testataCon } from './comune.js';
 import { home } from './gioco.js';
-import { homeDraft, entraDaLink } from './draft.js';
+import { homeDraft, homeOnline, entraDaLink } from './draft.js';
 import { copertina, spriteCopertina } from './copertina.js';
 import { VERSIONE, strisciaApp, ascoltaApp, impostazioni } from './app.js';
 
@@ -12,12 +12,14 @@ function scegliModalita() {
   app.innerHTML = `${testataCon('skypillar', 'Battle Roguelite', 'A cosa vuoi giocare?', '<button id="impost">Impostazioni</button>')}
     <div class="modi">
       ${carta('m-rogue', 'forest', 'Scalata', 'Parti con un Pokémon, cattura gli altri, evolvili e batti otto palestre, i Superquattro e il Campione.', copertina('scalata'))}
-      ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra una scelta alla volta, con abilità e mosse casuali. Contro il computer o con un amico.', copertina('draft'))}
+      ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra una scelta alla volta, con abilità e mosse casuali, e sfida il computer.', copertina('draft'))}
+      ${carta('m-online', 'beach', 'Online', 'Sfida un amico alla draft o in una battaglia Metronomo, dove la mossa la decide il caso.', copertina('online'))}
     </div>
     ${strisciaApp()}
     <p class="mu crediti">v${VERSIONE}. Gioco amatoriale non ufficiale. Lotte, sprite e animazioni di <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</p>`;
   $('#m-rogue').addEventListener('click', home);
   $('#m-draft').addEventListener('click', homeDraft);
+  $('#m-online').addEventListener('click', () => homeOnline());
   $('#impost').addEventListener('click', impostazioni); ascoltaApp();
 }
 addEventListener('modalita', scegliModalita);

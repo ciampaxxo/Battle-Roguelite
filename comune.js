@@ -21,6 +21,8 @@ export const STRUMENTI_TIPO = { Normal: 'Silk Scarf', Fire: 'Charcoal', Water: '
 // mosse di stato che vale la pena insegnare
 // mosse senza effetto, o a favore dell'avversario, nelle lotte singole
 export const MOSSE_INUTILI = new Set('struggle helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard revivalblessing darkvoid aurawheel hyperspacefury teleport celebrate holdhands happyhour splash stockpile spitup swallow magneticflux healpulse floralhealing decorate'.split(' '));
+/** Tra quelle, le mosse che nelle lotte in doppio servono: aiutano o curano il compagno. */
+export const MOSSE_DOPPIO = new Set('helpinghand followme ragepowder allyswitch aromaticmist coaching dragoncheer spotlight quash afteryou instruct wideguard healpulse floralhealing decorate'.split(' '));
 export const STATO_UTILI = ['swordsdance', 'nastyplot', 'calmmind', 'dragondance', 'bulkup', 'quiverdance', 'shellsmash', 'irondefense', 'agility', 'coil', 'curse', 'recover', 'roost', 'slackoff', 'softboiled', 'moonlight', 'synthesis', 'morningsun', 'shoreup', 'wish', 'willowisp', 'thunderwave', 'toxic', 'spore', 'sleeppowder', 'hypnosis', 'yawn', 'leechseed', 'protect', 'substitute', 'reflect', 'lightscreen', 'stealthrock', 'spikes', 'toxicspikes', 'taunt', 'encore', 'trickroom', 'tailwind', 'bellydrum', 'growth', 'workup', 'honeclaws', 'rockpolish', 'tidyup', 'victorydance', 'filletaway'];
 export const NOMI_ALLEN = ['Fabio', 'Giulia', 'Marta', 'Luca', 'Sara', 'Davide', 'Irene', 'Paolo', 'Elena', 'Nico', 'Chiara', 'Tommaso', 'Alice', 'Marco', 'Bianca', 'Rocco', 'Vera', 'Dario'];
 export const NATURE = { Hardy: 'Ardita', Lonely: 'Schiva', Brave: 'Audace', Adamant: 'Decisa', Naughty: 'Birbona', Bold: 'Sicura', Docile: 'Docile', Relaxed: 'Placida', Impish: 'Scaltra', Lax: 'Fiacca', Timid: 'Timida', Hasty: 'Lesta', Serious: 'Seria', Jolly: 'Allegra', Naive: 'Ingenua', Modest: 'Modesta', Mild: 'Mite', Quiet: 'Quieta', Bashful: 'Ritrosa', Rash: 'Ardente', Calm: 'Calma', Gentle: 'Gentile', Sassy: 'Vivace', Careful: 'Cauta', Quirky: 'Furba' };
@@ -119,17 +121,20 @@ export function efficacia(tipoMossa, bersaglio) {
   if (tipoMossa === 'Ground' && bersaglio.item === 'airballoon') return 0;
   return Math.pow(2, Dex.getEffectiveness(tipoMossa, bersaglio));
 }
+/** I Pokémon in campo di un lato che possono ancora lottare. */
+export const vivi = side => side.active.filter(p => p && !p.fainted);
+export const inDoppio = battle => battle.gameType === 'doubles';
 /** Tipo con cui la mossa parte in questo momento, chiesto al motore: cambia con abilità (Pellecielo…), meteo, campo, Teracristal e specie. */
 export function tipoVero(poke, id) {
-  const b = poke.battle, m = b.dex.getActiveMove(id), foe = poke.side.foe.active[0];
+  const b = poke.battle, m = b.dex.getActiveMove(id), foe = vivi(poke.side.foe)[0] || poke.side.foe.active[0];
   try { b.singleEvent('ModifyType', m, null, poke, foe, m, m); b.runEvent('ModifyType', poke, foe, m, m); } catch (e) { console.warn(e); return Dex.moves.get(id).type; }
   return m.type;
 }
 const PREC_METEO = ['thunder', 'hurricane', 'blizzard', 'bleakwindstorm', 'wildboltstorm', 'sandsearstorm'];
 /** Precisione della mossa in questo momento: conta meteo, gravità, statistiche modificate, abilità e strumento propri.
  *  Abilità e strumento dell'avversario non contano, per non svelarli. true = non può sbagliare. */
-export function precisioneVera(poke, id) {
-  const b = poke.battle, foe = poke.side.foe.active[0], m = b.dex.getActiveMove(id);
+export function precisioneVera(poke, id, foe = vivi(poke.side.foe)[0]) {
+  const b = poke.battle, m = b.dex.getActiveMove(id);
   if (!foe || m.accuracy === true || id === 'toxic' && poke.hasType('Poison')) return true;
   const { ability, item } = foe, bacca = poke.volatiles.micleberry;      // la Baccamicle si consumerebbe solo a guardarla
   foe.ability = foe.item = ''; if (bacca) delete poke.volatiles.micleberry;
@@ -167,7 +172,14 @@ export function effettiMossa(id, abil = '') {
 }
 export const testoEffetti = l => l.map(([c, t]) => `${c}% ${t}`);
 /** Quello che serve sapere del proprio Pokémon per i pulsanti delle mosse: tipo, precisione ed effetti reali, e se colpisce gli Spettro. */
-export const miei = side => { const p = side.active[0]; return p && { tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), prec: Object.fromEntries(p.moves.map(id => [id, precisioneVera(p, id)])), effetti: Object.fromEntries(p.moves.map(id => [id, effettiMossa(id, p.ignoringAbility() ? '' : p.ability)])), spettri: p.hasAbility(['scrappy', 'mindseye']) }; };
+const datiMosse = (p, nemici) => ({ tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), prec: Object.fromEntries(p.moves.map(id => [id, nemici ? nemici.map(f => f && !f.fainted ? precisioneVera(p, id, f) : null) : precisioneVera(p, id)])), effetti: Object.fromEntries(p.moves.map(id => [id, effettiMossa(id, p.ignoringAbility() ? '' : p.ability)])), spettri: p.hasAbility(['scrappy', 'mindseye']) });
+/** In doppio è un elenco, uno per posto, e ogni precisione è a sua volta un elenco: una per avversario. */
+export const miei = side => inDoppio(side.battle) ? side.active.map(p => p && !p.fainted ? datiMosse(p, side.foe.active) : null) : side.active[0] && datiMosse(side.active[0]);
+/** Quello che si vede dei Pokémon in campo di un lato. segreto: abilità e strumento restano nascosti. */
+export function visti(side, segreto = false) {
+  const l = side.active.map(p => { if (!p || p.fainted) return null; const q = p.illusion || p; return { types: q.getTypes(), ...(segreto ? {} : { ability: p.ability, item: p.item }), nome: q.name, specie: q.species.name, pct: Math.ceil(p.hp / p.maxhp * 100) }; });
+  return inDoppio(side.battle) ? l : l[0];
+}
 const dannoFisso = m => !!(m.damage || m.damageCallback || m.ohko);      // conta solo l'immunità, non la debolezza
 /** Efficacia di una mossa precisa. tipo: quello reale; spettri: Normale e Lotta colpiscono anche gli Spettro. */
 export function efficaciaMossa(m, bersaglio, tipo = m.type, spettri = false) {
@@ -221,6 +233,7 @@ export function valutaMossa(poke, nemico, id) {
 export function sceltaIA(battle) {
   const side = battle.p2, req = side.activeRequest;
   if (!req || req.wait) return null;
+  if (inDoppio(battle)) return sceltaIADoppio(battle);
   const foe = battle.p1.active[0];
   if (req.forceSwitch) {
     const vivi = req.side.pokemon.map((p, i) => ({ p: side.pokemon[i], i })).filter(x => !x.p.fainted && !x.p.isActive);
@@ -245,6 +258,46 @@ export function sceltaIA(battle) {
   const tera = req.active[0].canTerastallize && battle.p2.pokemon.filter(p => !p.fainted).length === 1 ? ' terastallize' : '';
   return `move ${migliore + 1}${tera}`;
 }
+// mosse che chiedono di scegliere un bersaglio. 1 e 2 sono i posti degli avversari, -1 e -2 i propri
+const DA_MIRARE = ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'];
+/** Le scelte del computer in doppio. potenzia(a, i, usati): il potenziamento da usare con la mossa i, o ''. */
+export function sceltaIADoppio(battle, potenzia) {
+  const side = battle.p2, req = side.activeRequest, foes = vivi(battle.p1), presi = new Set(), usati = new Set(), mire = {};
+  if (!req || req.wait) return null;
+  const riserve = () => side.pokemon.map((p, i) => ({ p, i })).filter(x => !x.p.fainted && !x.p.isActive && !presi.has(x.i));
+  const entra = x => { presi.add(x.i); return 'switch ' + (x.i + 1); };
+  if (req.forceSwitch) {
+    const voto = p => foes.reduce((t, f) => t + punteggioIngresso(p, f), 0);
+    return req.forceSwitch.map(si => { const x = si && riserve().sort((a, b) => voto(b.p) - voto(a.p))[0]; return x ? entra(x) : 'pass'; }).join(', ');
+  }
+  potenzia ||= (a, i, u) => a.canMegaEvo && !u.has('mega') ? 'mega' : a.canTerastallize && !u.has('terastallize') && side.pokemonLeft === 1 ? 'terastallize' : '';
+  return side.active.map((me, k) => {
+    if (!me || me.fainted || me.volatiles.commanding) return 'pass';
+    const a = req.active[k], amico = side.active[1 - k], conAmico = amico && !amico.fainted;
+    if (!foes.length || !a.moves[0].target) return 'move 1';      // mossa già in corso
+    const nemico = f => battle.p1.active.indexOf(f) + 1;
+    // colpire in due lo stesso Pokémon quasi esausto spreca un attacco
+    const su = (f, id) => valutaMossa(me, f, id) * (mire[nemico(f)] && f.hp < f.maxhp * .4 ? .6 : 1);
+    const opz = a.moves.map((mv, i) => {
+      if (mv.disabled || mv.pp === 0) return null;
+      const m = Dex.moves.get(mv.id), l = foes.map(f => [su(f, mv.id), nemico(f)]).sort((x, y) => y[0] - x[0]), t = a.maxMoves && !a.canDynamax ? a.maxMoves.maxMoves[i].target : mv.target; let [v, loc] = l[0]; const mira = loc;
+      if (t === 'adjacentAlly' || t === 'adjacentAllyOrSelf') { loc = t === 'adjacentAlly' ? k - 2 : -(k + 1); v = conAmico ? 20 : 0; }
+      else if (m.category === 'Status' && m.flags.heal && DA_MIRARE.includes(t)) { loc = k - 2; v = conAmico && amico.hp < amico.maxhp / 2 ? 60 : 0; }
+      else if (['allAdjacentFoes', 'allAdjacent'].includes(t) && m.category !== 'Status') { v = l.reduce((s, x) => s + x[0], 0) * (l.length > 1 || t === 'allAdjacent' && conAmico ? .75 : 1) - (t === 'allAdjacent' && conAmico ? valutaMossa(me, amico, mv.id) * .75 : 0); }
+      return { i, v: v * (.85 + Math.random() * .3), loc: DA_MIRARE.includes(t) ? loc : 0, mira, attacca: m.category !== 'Status' };
+    }).filter(Boolean).sort((x, y) => y.v - x.v);
+    if (!opz.length) return 'move 1';
+    const forte = Math.max(0, ...opz.filter(o => o.attacca).map(o => o.v));
+    if (forte < 15 && !a.trapped && !a.maybeTrapped && Math.random() < .6) {
+      const x = riserve().map(x => ({ ...x, v: Math.max(0, ...x.p.moves.flatMap(id => Dex.moves.get(id).category === 'Status' ? [] : foes.map(f => valutaMossa(x.p, f, id)))) })).sort((x, y) => y.v - x.v)[0];
+      if (x && x.v > 40) return entra(x);
+    }
+    const o = opz[0], pot = potenzia(a, o.i, usati, o.attacca); if (pot) usati.add(pot);
+    const loc = pot === 'zmove' || pot === 'dynamax' ? o.attacca ? o.mira : 0 : o.loc;
+    if (o.attacca) mire[o.mira] = true;
+    return `move ${o.i + 1}${loc ? ' ' + loc : ''}${pot ? ' ' + pot : ''}`;
+  }).join(', ');
+}
 export function punteggioIngresso(p, foe) {
   if (!foe) return p.hp;
   let v = p.hp / p.maxhp;
@@ -258,6 +311,8 @@ export const nomeDa = id => id.replace(/^p[12][a-z]?: /, '');
 export const lato = id => id.startsWith('p1') ? 'mio' : 'nem';
 /** Frasi pronte da mandare all'amico durante una lotta online: tra i due browser viaggia solo il numero. Le nuove vanno in fondo. */
 export const REAZIONI = ['Bel colpo!', 'Che sfortuna!', 'Ben giocata!', 'Non ci credo!', 'Ci penso un attimo', 'Che bella sfida!'];
+/** Nome del posto vuoto quando in doppio si ha un Pokémon solo. */
+export const VUOTO = '-';
 /** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa, musica, reagisci } */
 export function apriLotta(info) {
   let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
@@ -337,40 +392,87 @@ export function apriLotta(info) {
   $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
 
   /** Chiede la mossa al giocatore. req è la richiesta di Showdown; per i suggerimenti nemico = { types, ability, item } e mio = miei(...). */
-  const chiedi = (req, nemico, mio) => new Promise(ok => {
+  const chiedi = async (req, nemico, mio) => {
+    const n = (req.forceSwitch || req.active).length;
+    if (n === 1) return chiediUno(req, nemico, mio);
+    // in doppio si sceglie un Pokémon alla volta; chi è esausto passa
+    const fatte = [], miei = req.side.pokemon, ko = p => !p || p.condition.endsWith('fnt');
+    const passa = k => req.forceSwitch ? !req.forceSwitch[k] || !miei.some((p, i) => !ko(p) && !p.active && !fatte.includes('switch ' + (i + 1))) : ko(miei[k]) || miei[k].commanding;
+    for (let k = 0; k < n;) {
+      if (passa(k)) { fatte[k++] = 'pass'; continue; }
+      const prima = fatte.findLastIndex(x => x !== 'pass'), v = await chiediUno(req, nemico, mio?.[k], { k, fatte, indietro: prima >= 0 });
+      if (v === 'resa') return v;
+      if (v === 'tutti') return 'move 1, move 1';
+      if (v === 'indietro') { k = prima; fatte.length = k; } else fatte[k++] = v;
+    }
+    return fatte.join(', ');
+  };
+  /** doppio: { k: posto di chi sceglie, fatte: scelte già fatte in questo turno, indietro: si può tornare alla scelta prima }. */
+  const chiediUno = (req, nemico, mio, doppio) => new Promise(ok => {
+    const k = doppio?.k || 0, usato = x => !!doppio?.fatte.some(f => f.endsWith(' ' + x));
     const scegli = v => { box.innerHTML = ''; ok(v); };
     const squadra = req.side.pokemon.map((p, i) => {
       const [ps, max] = p.condition.split(' ')[0].split('/').map(Number), ko = p.condition.endsWith('fnt'), det = p.details.split(', '), lv = det.find(x => /^L\d/.test(x));
-      return { i, ko, attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
+      return { i, ko, finto: p.ident.endsWith(': ' + VUOTO), entra: usato('switch ' + (i + 1)) || !!doppio?.fatte.includes('switch ' + (i + 1)), attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
     });
-    const elenco = forzato => `<div class="squadra">${squadra.map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
+    const elenco = forzato => `<div class="squadra">${squadra.filter(p => !p.finto).map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo || p.entra ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.entra ? 'Sta entrando' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
     const collega = () => box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => scegli('switch ' + b.dataset.sw)));
-    if (req.forceSwitch) { box.innerHTML = '<h2>Chi mandi in campo?</h2>' + elenco(true); return collega(); }
-    const a = req.active[0], trap = a.trapped || a.maybeTrapped;
+    const torna = doppio?.indietro ? '<button id="indietro">Indietro</button>' : '', ascoltaTorna = () => $('#indietro')?.addEventListener('click', () => scegli('indietro'));
+    if (req.forceSwitch) { box.innerHTML = '<h2>Chi mandi in campo?</h2>' + elenco(true) + (torna && `<div class="piede">${torna}</div>`); ascoltaTorna(); return collega(); }
+    const a = req.active[k], trap = a.trapped || a.maybeTrapped;
     // potenziamenti disponibili in questo turno: se ne può usare uno alla volta
-    const POT = [['mega', a.canMegaEvo, 'Megaevoluzione'], ['zmove', a.canZMove, 'Mossa Z'], ['dynamax', a.canDynamax, 'Dynamax'], ['terastallize', a.canTerastallize, `Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})`]].filter(x => x[1]);
+    const POT = [['mega', a.canMegaEvo, 'Megaevoluzione'], ['zmove', a.canZMove, 'Mossa Z'], ['dynamax', a.canDynamax, 'Dynamax'], ['terastallize', a.canTerastallize, `Teracristal (${(TIPI[a.canTerastallize] || [a.canTerastallize])[0]})`]].filter(x => x[1] && !usato(x[0]));
     let pot = '';
     // precisione di adesso, colorata se è diversa da quella normale; le mosse su di sé non ce l'hanno
-    const prec = (id, potenziata) => {
-      const base = Dex.moves.get(id).accuracy, ora = potenziata ? true : mio?.prec?.[id] ?? base;
+    const prec = (id, potenziata, posto) => {
+      const base = Dex.moves.get(id).accuracy, sue = mio?.prec?.[id], l = Array.isArray(sue) ? (posto === undefined ? sue : [sue[posto]]).filter(x => x !== null) : [sue ?? base], ora = potenziata || !l.length ? potenziata ? true : base : l[0];
+      if (!potenziata && new Set(l).size > 1) return `<span>Prec ${l.map(x => x === true ? '—' : x).join(' / ')}</span>`;
       if (ora === true) return Dex.moves.get(id).category === 'Status' && base === true ? '' : '<span>Prec —</span>';
       return `<span${ora < base ? ' class="meno"' : ora > base ? ' class="piu"' : ''}>Prec ${ora}</span>`;
     };
+    const nemici = doppio ? nemico || [] : [nemico], compagno = doppio && squadra[1 - k], conCompagno = compagno && !compagno.ko && !doppio.fatte[1 - k]?.startsWith('switch');
+    // etichetta dell'efficacia: in doppio, se cambia da un avversario all'altro, si dice su chi è superefficace
+    const etichetta = (mv, tipo) => {
+      const l = nemici.filter(Boolean).map(f => [efficaciaTesto(mv, f, tipo, mio?.spettri), f.nome]), t = l[0]?.[0]; if (!t || l.every(x => x[0] === t)) return t && t !== 'normale' ? [t, t] : null;
+      const su = l.find(x => x[0] === 'superefficace'); return su ? ['superefficace su ' + esc(su[1]), su[0]] : null;
+    };
+    const badge = e => e ? `<em class="${e[1] === 'superefficace' ? 'su' : 'giu'}">${e[0]}</em>` : '';
+    const AMPIEZZA = { allAdjacentFoes: 'Colpisce entrambi', allAdjacent: 'Colpisce tutti, anche il compagno' };
+    /** Le caselle fra cui scegliere il bersaglio; vuoto se non serve sceglierlo. */
+    const bersagli = (t, stato) => {
+      if (!doppio || !DA_MIRARE.includes(t)) return [];
+      const nem = nemici.map((f, i) => f && { loc: i + 1, ...f }).filter(Boolean), io = squadra[k], am = conCompagno ? [{ loc: k - 2, nome: compagno.nome, specie: compagno.specie, pct: compagno.pct, mio: 'Il tuo compagno' }] : [];
+      if (t === 'adjacentAlly') return am.length ? am : [{ loc: k - 2 }];
+      if (t === 'adjacentAllyOrSelf') return [{ loc: -(k + 1), nome: io.nome, specie: io.specie, pct: io.pct, mio: 'Se stesso' }, ...am];
+      nem.reverse();      // nell'ordine in cui si vedono sul campo, da sinistra a destra
+      return t === 'adjacentFoe' || !stato && nem.length === 1 ? nem : [...nem, ...am];
+    };
+    const mira = (i, l, mv, tipo) => {
+      const m = a.moves[i], pronta = loc => scegli(`move ${i + 1}${loc ? ' ' + loc : ''}${pot ? ' ' + pot : ''}`);
+      if (l.length < 2) return pronta(l[0]?.loc);
+      box.innerHTML = `<h2>Su chi usa ${esc(nMossa(mv.id || m.id))}?</h2><div class="squadra bersagli">${l.map(b => `<button data-loc="${b.loc}">${iconaPoke(b.specie)}<span class="chi"><b>${esc(b.nome)}</b><small>${b.mio || 'Avversario'} · ${b.pct}%${b.mio ? '' : ' · ' + (prec(m.id, pot === 'zmove' || !!a.maxMoves && (pot === 'dynamax' || !a.canDynamax), b.loc - 1) || 'Sicura')}</small>${barraPS(b.pct / 100)}</span>${b.mio ? '' : badge((e => e && e !== 'normale' && [e, e])(efficaciaTesto(mv, nemici[b.loc - 1], tipo, mio?.spettri)))}</button>`).join('')}</div><div class="piede"><button id="annulla">Indietro</button></div>`;
+      box.querySelectorAll('[data-loc]').forEach(b => b.addEventListener('click', () => pronta(+b.dataset.loc))); $('#annulla').addEventListener('click', menu);
+    };
+    const soloMetronomo = doppio && k === 0 && !compagno?.ko && req.active.every(x => x.moves.length === 1 && x.moves[0].id === 'metronome');
     const menu = () => {
+      const mire = [];
       const max = a.maxMoves && (pot === 'dynamax' || !a.canDynamax) ? a.maxMoves.maxMoves : null;
-      box.innerHTML = `<div class="mosse">${a.moves.map((m, i) => {
+      box.innerHTML = `${doppio ? `<h2 class="turno-di">${iconaPoke(squadra[k].specie)}Che cosa fa ${esc(squadra[k].nome)}?</h2>` : ''}<div class="mosse">${a.moves.map((m, i) => {
         const base = Dex.moves.get(m.id), z = pot === 'zmove' ? a.canZMove[i] : null; let mv = base, nome = nMossa(m.id), forza = base.basePower > 1 ? base.basePower : 0, tipo = pot === 'terastallize' && ['terablast', 'revelationdance'].includes(m.id) ? a.canTerastallize : mio?.tipi[m.id] || base.type; const suoTipo = tipo;
         if (z) { nome = z.move.startsWith('Z-') ? 'Z ' + nome : nMossa(z.move); if (base.category !== 'Status') forza = Dex.moves.get(z.move).basePower > 1 ? Dex.moves.get(z.move).basePower : base.zMove?.basePower || forza; }
         if (max?.[i]) { mv = Dex.moves.get(max[i].move); nome = nMossa(mv.id); if (base.category !== 'Status') { forza = base.maxMove?.basePower || forza; tipo = mv.type; } }
-        const col = (TIPI[tipo] || ['', '#777'])[1], ef = efficaciaTesto(z || max?.[i] ? { ...mv, category: base.category, damage: 0, damageCallback: 0, ohko: 0, id: '' } : base, nemico, z ? suoTipo : tipo, mio?.spettri), no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span></small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff">${t}</small>`).join('')}</span>${ef && ef !== 'normale' ? `<em class="${ef === 'superefficace' ? 'su' : 'giu'}">${ef}</em>` : ''}</button>`; }).join('')}</div>
+        const col = (TIPI[tipo] || ['', '#777'])[1], vera = z || max?.[i] ? { ...mv, category: base.category, damage: 0, damageCallback: 0, ohko: 0, id: '' } : base, ef = etichetta(vera, z ? suoTipo : tipo), bers = z ? z.target : max?.[i] ? max[i].target : m.target, no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
+        if (m.id === 'recharge') { mire[i] = [[], base, 'Normal']; return `<button data-mv="${i + 1}" style="--t:#777"><span class="chi"><b>Si ricarica</b><small class="dati"><span>Salta questo turno</span></small></span></button>`; }
+        mire[i] = [bersagli(bers, base.category === 'Status'), vera, z ? suoTipo : tipo];
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span>${doppio && AMPIEZZA[bers] && base.category !== 'Status' ? `<span>${AMPIEZZA[bers]}</span>` : ''}</small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff">${t}</small>`).join('')}</span>${badge(ef)}</button>`; }).join('')}</div>
         <div class="riga azioni">
-          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo) ? 'disabled' : ''}>Cambia Pokémon</button>
+          ${soloMetronomo ? '<button id="tutti" class="pri">Metronomo con tutti e due</button>' : ''}
+          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra) ? 'disabled' : ''}>Cambia Pokémon</button>
           ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
-          ${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
+          ${torna}${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
         </div>`;
       box.querySelectorAll('[data-pot]').forEach(b => b.addEventListener('click', () => { pot = pot === b.dataset.pot ? '' : b.dataset.pot; menu(); }));
-      box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => scegli(`move ${b.dataset.mv}${pot ? ' ' + pot : ''}`)));
+      box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => mira(b.dataset.mv - 1, ...mire[b.dataset.mv - 1]))); ascoltaTorna(); $('#tutti')?.addEventListener('click', () => scegli('tutti'));
       $('#cambia').addEventListener('click', () => { box.innerHTML = '<h2>Cambia con</h2>' + elenco(false); collega(); $('#annulla').addEventListener('click', menu); });
       $('#resa')?.addEventListener('click', () => { if (confirm('Vuoi arrenderti? Perdi questa lotta.')) scegli('resa'); });
     };
@@ -390,27 +492,29 @@ export function righeDa(log, da, chi = 'p1') {
 }
 /** Chi ha messo KO e quanti danni ha fatto (in percentuale dei PS), per ogni Pokémon delle due squadre: [{ nome: { ko, danni } }, ...]. */
 export function bilancio(log) {
-  const conti = [{}, {}], attivo = [], ps = {}, colpito = {}; let mossa = null;
+  const conti = [{}, {}], attivo = {}, ps = {}, colpito = {}; let mossa = null;
   const voce = (l, n) => conti[l][n] ||= { ko: 0, danni: 0 }, ident = x => [+x[1] - 1, nomeDa(x)], parte = c => { const [a, b] = c.split(' ')[0].split('/').map(Number); return b ? a / b : 0; };
+  let doppio = false; const di = a => a.map(x => /^\[of\] (p[12][a-z]?: .*)/.exec(x)?.[1]).find(Boolean), solo = l => doppio ? null : attivo[`p${l + 1}a`];
   for (let i = 0; i < log.length; i++) {
+    if (log[i] === '|gametype|doubles') doppio = true;
     let r = log[i]; if (r.startsWith('|split|')) { r = log[i + 1]; i += 2; }
     const a = r.split('|'), k = a[1]; if (!/^p[12][a-z]?: /.test(a[2] || '')) continue;
-    const [l, n] = ident(a[2]), chi = l + n;
-    if (k === 'switch' || k === 'drag' || k === 'replace') { attivo[l] = n; voce(l, n); ps[chi] = parte(a[4]); }
+    const [l, n] = ident(a[2]), chi = l + n, posto = a[2].slice(0, 3).replace(':', 'a');
+    if (k === 'switch' || k === 'drag' || k === 'replace') { attivo[posto] = n; voce(l, n); ps[chi] = parte(a[4]); }
     else if (k === 'move') mossa = [l, n];
     else if (k === '-heal') ps[chi] = parte(a[3]);
     else if (k === '-damage') {
       const tolti = Math.max(0, (ps[chi] ?? 1) - parte(a[3])), da = a.find(x => x.startsWith('[from]')) || ''; ps[chi] = parte(a[3]);
-      const autore = !da ? mossa && mossa[0] !== l ? mossa[1] : null : /recoil|Life Orb|Struggle|Steel Beam|Mind Blown|Jump Kick|Axe Kick/i.test(da) ? null : attivo[1 - l];
+      const autore = !da ? mossa && mossa[0] !== l ? mossa[1] : null : /recoil|Life Orb|Struggle|Steel Beam|Mind Blown|Jump Kick|Axe Kick/i.test(da) ? null : di(a) && ident(di(a))[0] !== l ? ident(di(a))[1] : solo(1 - l) || colpito[chi];
       if (autore) { voce(1 - l, autore).danni += tolti * 100; colpito[chi] = autore; }
-    } else if (k === 'faint') { const autore = colpito[chi] || attivo[1 - l]; if (autore) voce(1 - l, autore).ko++; }
+    } else if (k === 'faint') { const autore = colpito[chi] || solo(1 - l); if (autore) voce(1 - l, autore).ko++; }
   }
   return conti;
 }
 export const scambiaLati = r => r.replace(/(^|[|\s])p([12])(?=[ab]?:|\||$)/g, (_, a, n) => a + 'p' + (3 - n));
 /** Porta avanti una lotta fino alla fine. avversario(): scelta di p2 (IA o giocatore in rete). dopo(da): avvisa che ci sono righe nuove.
  *  registro: elenco delle scelte già fatte, [lato, scelta]; se non è vuoto la lotta riprende da lì, e si allunga a ogni scelta nuova (salva() la conserva). */
-export async function conduci(battle, campo, avversario, { nemico = () => battle.p2.active[0], dopo, annullata = () => false, registro = [], salva = () => {} } = {}) {
+export async function conduci(battle, campo, avversario, { nemico = () => visti(battle.p2), dopo, annullata = () => false, registro = [], salva = () => {} } = {}) {
   let letto = 0, subito = registro.length > 0;
   const gioca = (chi, v) => { if (v === 'resa') battle.lose(chi); else if (!battle.choose(chi, v)) return false; return true; };
   for (const [chi, v] of registro) gioca(chi, v);

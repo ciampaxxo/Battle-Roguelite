@@ -3,11 +3,11 @@ import { POKEDEX } from './engine/pokedex.js';
 import { $, esc, iconaFoglio } from './comune.js';
 
 const VOCI = new Map(POKEDEX.map(([id, nome, num, posto, file]) => [id, { nome, num, posto, file }]));
-const CHIAVE = 'copertina', DI_SERIE = { scalata: ['venusaur', 'charizard', 'blastoise'], draft: ['regirock', 'garchomp', 'slaking'] };
+const CHIAVE = 'copertina', DI_SERIE = { scalata: ['venusaur', 'charizard', 'blastoise'], draft: ['regirock', 'garchomp', 'slaking'], online: ['clefable', 'mew', 'togekiss'] };
 const leggi = () => { try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { return {}; } };      // valore rovinato: tornano quelli di serie
-/** I tre Pokémon di una modalità: 'scalata' o 'draft'. */
+/** I tre Pokémon di una modalità: 'scalata', 'draft' o 'online'. */
 export function copertina(modo) { const l = leggi()[modo]; return Array.isArray(l) && l.length === 3 && l.every(x => VOCI.has(x)) ? l : DI_SERIE[modo].slice(); }
-const salva = (modo, l) => localStorage.setItem(CHIAVE, JSON.stringify({ scalata: copertina('scalata'), draft: copertina('draft'), [modo]: l }));
+const salva = (modo, l) => localStorage.setItem(CHIAVE, JSON.stringify({ ...Object.fromEntries(Object.keys(DI_SERIE).map(m => [m, copertina(m)])), [modo]: l }));
 const nome = id => VOCI.get(id).nome;
 /** Lo sprite di un Pokémon qualsiasi del Pokédex completo, anche di quelli che non compaiono nelle lotte. */
 export const spriteCopertina = id => `img/sprites/${VOCI.get(id).file}`;
@@ -17,7 +17,7 @@ export const sezioneCopertina = () => '<section><h2>Pokémon della pagina inizia
 /** Riempie la sezione delle Impostazioni. fuoco: il posto appena cambiato, dove torna la tastiera. */
 export function ascoltaCopertina(fuoco = '') {
   const e = $('#copertina'), diversi = Object.keys(DI_SERIE).some(m => copertina(m).join() !== DI_SERIE[m].join());
-  e.innerHTML = [['scalata', 'Scalata'], ['draft', 'Draft']].map(([m, t]) => `<h3>${t}</h3><div class="terna">${copertina(m).map((id, i) => `<button data-posto="${m}-${i}" aria-label="${t}: ${esc(nome(id))}, cambia"><img src="${spriteCopertina(id)}" alt=""><small>${esc(nome(id))}</small></button>`).join('')}</div>`).join('')
+  e.innerHTML = [['scalata', 'Scalata'], ['draft', 'Draft'], ['online', 'Online']].map(([m, t]) => `<h3>${t}</h3><div class="terna">${copertina(m).map((id, i) => `<button data-posto="${m}-${i}" aria-label="${t}: ${esc(nome(id))}, cambia"><img src="${spriteCopertina(id)}" alt=""><small>${esc(nome(id))}</small></button>`).join('')}</div>`).join('')
     + (diversi ? '<div class="riga"><button id="cop-serie">Rimetti quelli originali</button></div>' : '');
   e.querySelectorAll('[data-posto]').forEach(b => b.addEventListener('click', () => { const [m, i] = b.dataset.posto.split('-'); scegli(m, +i); }));
   $('#cop-serie')?.addEventListener('click', () => { localStorage.removeItem(CHIAVE); ascoltaCopertina('scalata-0'); });
