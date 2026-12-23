@@ -35,6 +35,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `avvio.js`: pagina iniziale con la scelta della modalità.
 - `app.js`: app installabile e pagina Impostazioni (installazione, sprite per giocare senza connessione, velocità delle animazioni, versione e aggiornamenti).
 - `salvataggio.js`: codice o file con tutti i progressi, per portarli su un altro dispositivo. Quello che si carica viene controllato prima di usarlo.
+- `copertina.js`: i tre Pokémon della Scalata e i tre della Draft nella pagina iniziale, scelti dalle Impostazioni tra tutti quelli del Pokédex.
 - `suoni.js` e `audio/`: versi dei Pokémon e musica di lotta di Pokémon Showdown (che non ha suoni per i colpi). Si regolano dalle Impostazioni.
 - `sw.js`, `manifest.webmanifest`: fanno funzionare l'app installata. Il gioco (circa 10 MB) si salva alla prima apertura; sprite e suoni man mano che servono, o tutti insieme dalle Impostazioni. Con la connessione si apre sempre l'ultima versione, senza connessione quella salvata. Su `localhost` sono spenti: per provarli aprire `127.0.0.1`.
 - `gioco.js`: modalità Scalata (roguelite).

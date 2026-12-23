@@ -2,6 +2,7 @@
 import { provaPonte } from './ponte.js';
 import { suoni, regola, verso } from './suoni.js';
 import { esportaProgressi, leggiProgressi, applicaProgressi, riassunto } from './salvataggio.js';
+import { sezioneCopertina, ascoltaCopertina } from './copertina.js';
 import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
 
 const META = document.querySelector('meta[name=versione]');
@@ -100,6 +101,7 @@ export function impostazioni() {
       <section><h2>Sposta i progressi</h2><p>Qui hai ${riassunto()}.</p><p class="mu">Copia il codice su questo dispositivo e incollalo sull'altro, per esempio da Safari all'app installata.</p>
         <div class="riga"><button class="pri" id="p-copia">Copia il codice</button><button id="p-file">Salva in un file</button></div>
         <details><summary>Ho un codice o un file da un altro dispositivo</summary><textarea id="p-testo" rows="3" placeholder="Incolla qui il codice" aria-label="Codice dei progressi" autocomplete="off" spellcheck="false"></textarea><p class="errore" id="p-errore" role="alert" hidden></p><div class="riga"><button class="pri" id="p-carica">Carica il codice</button><label class="bottone">Apri un file<input type="file" id="p-apri" accept=".txt,text/plain" hidden></label></div></details></section>
+      ${sezioneCopertina()}
       <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
       <section><h2>Partite online</h2><p>Se le vostre reti bloccano il collegamento diretto, la partita passa cifrata da un server pubblico.</p><p class="mu" id="esitoponte" role="status">Controlla che da qui sia raggiungibile.</p><div class="riga"><button id="provaponte">Prova il ponte</button></div></section>
       <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
@@ -123,7 +125,7 @@ export function impostazioni() {
     const [si, tutti] = await provaPonte(); b.disabled = false;
     p.textContent = si ? `Funziona: rispondono ${si} server su ${tutti}.` : 'Da questa rete non risponde nessun server. Prova con un\'altra connessione.';
   });
-  scrollTo(0, 0); ascoltaApp();
+  scrollTo(0, 0); ascoltaApp(); ascoltaCopertina();
   if ('caches' in window) mostraSprite(); else $('#sprite').innerHTML = '<p class="mu">Questo browser non può salvare sprite e suoni.</p>';
   $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita'))); $('#controlla')?.addEventListener('click', controlla);
   app.querySelectorAll('[data-rap]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(CHIAVE_RAPIDA, b.dataset.rap); app.querySelectorAll('[data-rap]').forEach(x => x.setAttribute('aria-pressed', x === b)); }));

@@ -2,7 +2,8 @@
 // Struttura: 8 mappe a rami, una per palestra, poi la mappa dei Superquattro e quella del Campione.
 import { Dex } from './engine/showdown.js';
 import { PIETRE, CRISTALLI, creaLotta } from './draft.js';
-import { formaBase, evoluzioni, livelloEvoluzione, stadio, forza, BASI, LINEE } from './linee.js';
+import { formaBase, evoluzioni, livelloEvoluzione, stadio, forza, BASI, NEL_DEX } from './linee.js';
+import { copertina } from './copertina.js';
 import { testataCon, gen, $, app, TIPI, STRUMENTI_BASE, STRUMENTI_FORTI, STRUMENTI_TIPO, STATO_UTILI, MOSSE_INUTILI, PER_ABILITA, SHINY, NOMI_ALLEN, CLASSI, rnd, pesca, mischia, esc, toast, tipoHTML, nMossa, nStrum, nAbil, dMossa, dStrum, bst, sprite, volto, iconaPoke, tipoIco, coloreTipo, dAbil, cartaPoke, cartaMossa, barraPS, statHTML, TOCCO, daFoglio, iconaStrum, png, ritratto, BALL, POOL, leggendario, sceltaIA, apriLotta, conduci } from './comune.js';
 
 const N_MAPPE = 10, SUPER = 8, FINALE = 9;   // 8 palestre, i Superquattro, il Campione
@@ -52,7 +53,7 @@ function conSeme(che, f, giorno = run?.giorno) {
   try { gen.setSeed([semi(), semi(), semi(), semi()]); return f(); } finally { Math.random = vero; gen.setSeed([semi(), semi(), semi(), semi()]); }
 }
 // ---------- Pokédex e compagni conservati ----------
-const NEL_DEX = LINEE.filter(id => !Dex.species.get(id).tags.includes('Restricted Legendary')), IN_DEX = new Set(NEL_DEX);
+const IN_DEX = new Set(NEL_DEX);
 const nelDex = nome => { const s = Dex.species.get(nome); return IN_DEX.has(s.id) ? s.id : Dex.species.get(s.baseSpecies).id; };
 /** Registra nel Pokédex: 1 = visto, 2 = catturato. Le forme solo estetiche valgono come la specie; gli shiny hanno un registro a parte. */
 function segna(specie, stato, dex = meta.dex) {
@@ -172,7 +173,7 @@ export function home() {
   apriRun(CHIAVE_RUN);
   const presi = NEL_DEX.filter(id => meta.dex[id] === 2).length, dato = (n, t) => `<div><b>${n}</b><small>${t}</small></div>`;
   app.innerHTML = `
-    ${testata('Scalata', run ? `In corso: ${esc(luogo(run.mappa)[0])}, ${avanzamento(run)}` : 'Otto palestre, i Superquattro, il Campione', `<div class="eroi">${(run ? run.squadra.map(m => [m.set.species, m.set.shiny]) : [['venusaur'], ['charizard'], ['blastoise']]).slice(0, 3).map(x => `<img src="${sprite(...x)}" alt="">`).join('')}</div><button id="modi" class="ind">Modalità</button>`)}
+    ${testata('Scalata', run ? `In corso: ${esc(luogo(run.mappa)[0])}, ${avanzamento(run)}` : 'Otto palestre, i Superquattro, il Campione', `<div class="eroi">${(run ? run.squadra.map(m => [m.set.species, m.set.shiny]) : copertina('scalata').map(x => [x])).slice(0, 3).map(x => `<img src="${sprite(...x)}" alt="">`).join('')}</div><button id="modi" class="ind">Modalità</button>`)}
     <div class="due">
       <section class="stretta">
         <div class="avvia">${run ? '<button class="pri grande" id="cont">Continua</button><button id="abb">Abbandona</button>' : '<button class="pri grande" id="nuova">Inizia la scalata</button>'}<button id="dex">${BALL} Pokédex <span class="mu">${presi} su ${NEL_DEX.length}</span></button></div>

@@ -1,6 +1,6 @@
 // Spostare i progressi da un dispositivo all'altro: un codice da copiare o un file con tutto ciò che il gioco ricorda.
 // Le partite online in corso restano dove sono: sono legate a quel browser.
-const CHIAVI = ['scalata-meta', 'scalata2-run', 'scalata2-giorno', 'draft-meta', 'draft2-partita', 'draft-storico', 'scalata-rapida', 'suoni'];
+const CHIAVI = ['scalata-meta', 'scalata2-run', 'scalata2-giorno', 'draft-meta', 'draft2-partita', 'draft-storico', 'scalata-rapida', 'suoni', 'copertina'];
 const TESTA = 'ROGUE';
 const base = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const daBase = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -25,7 +25,8 @@ function sicuro(x, n = 0) {
 const numeri = (o, l) => l.every(k => o[k] === undefined || Number.isFinite(o[k]));
 function valido(d) {
   if (!oggetto(d) || !sicuro(d) || !Object.keys(d).length || Object.keys(d).some(k => !CHIAVI.includes(k))) return false;
-  const m = d['scalata-meta'], g = d['draft-meta'], sto = d['draft-storico'], s = d.suoni;
+  const m = d['scalata-meta'], g = d['draft-meta'], sto = d['draft-storico'], s = d.suoni, c = d.copertina;
+  if (c && !(oggetto(c) && Object.values(c).every(l => Array.isArray(l) && l.length === 3 && l.every(x => /^[a-z0-9]+$/.test(x))))) return false;
   if (m && !(oggetto(m) && numeri(m, ['punti', 'record', 'scalate', 'vittorie', 'recordValore']) && ['sb', 'dex', 'shiny', 'giorni'].every(k => m[k] === undefined || oggetto(m[k])) && ['compagni', 'compagniShiny'].every(k => m[k] === undefined || Array.isArray(m[k])))) return false;
   if (g && !(oggetto(g) && numeri(g, ['record', 'vette', 'vinte', 'perse']))) return false;
   for (const k of ['scalata2-run', 'scalata2-giorno']) if (d[k] && !(oggetto(d[k]) && Array.isArray(d[k].squadra) && d[k].squadra.length && Array.isArray(d[k].medaglie) && numeri(d[k], ['mappa', 'strato']))) return false;

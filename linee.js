@@ -35,3 +35,5 @@ export const LINEE = (() => {
   BASI.forEach(giu);
   return [...out].sort((a, b) => sp(a).num - sp(b).num || sp(a).name.length - sp(b).name.length);
 })();
+/** Le voci del Pokédex del gioco: tutte le specie che si possono incontrare nella Scalata. */
+export const NEL_DEX = LINEE.filter(id => !Dex.species.get(id).tags.includes('Restricted Legendary'));

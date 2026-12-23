@@ -2,6 +2,7 @@
 import { $, app, sprite, testataCon } from './comune.js';
 import { home } from './gioco.js';
 import { homeDraft, entraDaLink } from './draft.js';
+import { copertina } from './copertina.js';
 import { VERSIONE, strisciaApp, ascoltaApp, impostazioni } from './app.js';
 
 function scegliModalita() {
@@ -10,8 +11,8 @@ function scegliModalita() {
   const carta = (id, sfondo, titolo, testo, l) => `<button class="modo" id="${id}" style="background-image:url(img/sprites/gen6bgs/bg-${sfondo}.jpg)">${eroi(l)}<span class="tit"><b>${titolo}</b><span>${testo}</span></span></button>`;
   app.innerHTML = `${testataCon('skypillar', 'Battle Roguelite', 'A cosa vuoi giocare?', '<button id="impost">Impostazioni</button>')}
     <div class="modi">
-      ${carta('m-rogue', 'forest', 'Scalata', 'Parti con un Pokémon, cattura gli altri, evolvili e batti otto palestre, i Superquattro e il Campione.', ['venusaur', 'charizard', 'blastoise'])}
-      ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra una scelta alla volta, con abilità e mosse casuali. Contro il computer o con un amico.', ['regirock', 'garchomp', 'slaking'])}
+      ${carta('m-rogue', 'forest', 'Scalata', 'Parti con un Pokémon, cattura gli altri, evolvili e batti otto palestre, i Superquattro e il Campione.', copertina('scalata'))}
+      ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra una scelta alla volta, con abilità e mosse casuali. Contro il computer o con un amico.', copertina('draft'))}
     </div>
     ${strisciaApp()}
     <p class="mu crediti">v${VERSIONE}. Gioco amatoriale non ufficiale. Lotte, sprite e animazioni di <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</p>`;
