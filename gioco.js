@@ -193,7 +193,8 @@ export function home() {
         <p class="mu">Parti con un Pokémon allo stadio base. Salendo di livello impara nuove mosse e si evolve, e lo stesso vale per gli avversari. Se tutta la squadra va KO la scalata finisce, ma punti, Pokédex e compagni restano.</p>
       </section>
       <section><h2>Potenziamenti <span class="punti">${meta.punti} punti</span></h2>
-        <div class="elenco">${SBLOCCHI.map(x => { const n = sb(x.id), pieno = n >= x.max; return `<div class="voce-s">${png(x.ic)}<span class="chi"><b>${x.nome}</b><span class="tacche">${[...Array(x.max)].map((_, i) => `<i class="${i < n ? 'si' : ''}"></i>`).join('')}</span></span><button data-sb="${x.id}" ${pieno || meta.punti < x.costo ? 'disabled' : ''}>${pieno ? 'Completo' : `${x.costo} punti`}</button></div>`; }).join('')}</div></section>
+        <div class="elenco">${SBLOCCHI.map(x => { const n = sb(x.id), pieno = n >= x.max; return `<div class="voce-s">${png(x.ic)}<span class="chi"><b>${x.nome}</b><span class="tacche">${[...Array(x.max)].map((_, i) => `<i class="${i < n ? 'si' : ''}"></i>`).join('')}</span></span><button data-sb="${x.id}" ${pieno || meta.punti < x.costo ? 'disabled' : ''}>${pieno ? 'Completo' : `${x.costo} punti`}</button></div>`; }).join('')}
+          ${Object.entries(UOVA).map(([k, u]) => { const n = daUovo(k).length; return `<div class="voce-s">${png(u.ic)}<span class="chi"><b>${u.nome}</b><small>${n ? `${u.testo} Te ne mancano ${n}, i più forti sono i più rari.` : 'Li hai già tutti.'}</small></span><button data-uovo="${k}" ${!n || meta.punti < u.costo ? 'disabled' : ''}>${n ? `${u.costo} punti` : 'Completo'}</button></div>`; }).join('')}</div></section>
     </div>
     <p class="mu crediti">Gioco amatoriale non ufficiale. Motore di lotta, sprite e animazioni di <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</p>`;
   $('#modi').addEventListener('click', () => dispatchEvent(new Event('modalita')));
@@ -205,9 +206,33 @@ export function home() {
   $('#g-cont')?.addEventListener('click', () => { apriRun(CHIAVE_GIORNO); riprendi(); });
   $('#g-abb')?.addEventListener('click', () => { if (confirm('Abbandonare la sfida del giorno? Vale il risultato raggiunto finora.')) { apriRun(CHIAVE_GIORNO); fine(false); } });
   $('#g-cond')?.addEventListener('click', () => condividi(testoGiorno(oggi())));
+  app.querySelectorAll('[data-uovo]').forEach(b => b.addEventListener('click', () => apriUovo(b.dataset.uovo)));
   app.querySelectorAll('[data-sb]').forEach(b => b.addEventListener('click', () => {
     const x = SBLOCCHI.find(y => y.id === b.dataset.sb); meta.punti -= x.costo; meta.sb[x.id] = sb(x.id) + 1; salvaMeta(); home();
   }));
+}
+// Uova: danno un compagno conservato che non si ha ancora. dimezza: ogni quanti punti di forza in più la probabilità si dimezza
+const UOVA = {
+  comune: { nome: 'Uovo', ic: 'mystery-egg', fig: 'egg', costo: 15, dimezza: 80, testo: 'Un compagno conservato che non hai ancora.', pool: [...BASI, ...PICCOLI] },
+  raro: { nome: 'Uovo raro', ic: 'rare-egg', fig: 'egg-rare', costo: 100, dimezza: 40, testo: 'Un leggendario, misterioso, Paradosso o Ultracreatura.', pool: LEGGENDARI.filter(id => !LEGGENDARI.some(x => evoluzioni(x).includes(id))) },
+};
+/** Chi può nascere da un uovo: gli stadi base che non sono ancora tra i compagni conservati. */
+const daUovo = k => { const miei = new Set(meta.compagni.flatMap(id => [id, formaBase(id)])); return UOVA[k].pool.filter(id => !miei.has(id)); };
+/** Conta la forza dell'ultimo stadio e delle forme prese in lotta: Dratini vale quanto Dragonite, Wishiwashi quanto il suo banco. */
+const inLotta = id => (Dex.species.get(id).otherFormes || []).map(x => Dex.species.get(x)).filter(x => x.battleOnly && !x.isMega && !x.requiredItem && !x.requiredItems && !/Gmax|Stellar|Eternamax/.test(x.forme)).map(x => forza(x.id));
+const potenziale = id => Math.max(forza(id), ...inLotta(id), ...evoluzioni(id).map(potenziale));
+const pesoUovo = (id, k) => 2 ** (-potenziale(id) / UOVA[k].dimezza);
+function apriUovo(k) {
+  const u = UOVA[k], l = daUovo(k); if (!l.length || meta.punti < u.costo) return home();
+  const pesi = l.map(id => pesoUovo(id, k)), somma = pesi.reduce((a, b) => a + b, 0); let x = Math.random() * somma, i = 0; while (i < l.length - 1 && (x -= pesi[i]) >= 0) i++;
+  const id = l[i], s = Dex.species.get(id), brilla = forseShiny(), prob = pesi[i] / somma * 100;
+  meta.punti -= u.costo; meta.compagni.push(id); if (brilla) { meta.compagniShiny.push(id); segna([id], 2, meta.shiny); }
+  segna([id], 2); salvaMeta();
+  const ancora = l.length > 1 && meta.punti >= u.costo;
+  app.innerHTML = `${testata('L\'uovo si schiude!', `Ti restano ${meta.punti} punti`)}<div class="centro"><div class="evo"><img class="da" src="img/fx/${u.fig}.png" alt=""><img class="a" src="${sprite(id, brilla)}" alt=""></div>
+    <p class="annuncio">È nato <b>${esc(s.name)}</b>${brilla ? ', ed è shiny' : ''}!</p><div class="tipi">${s.types.map(tipoHTML).join('')}</div>${statHTML(s.baseStats)}<p class="mu">Probabilità di uscire: ${prob.toLocaleString('it-IT', { maximumSignificantDigits: 2 })}%. Ora è tra i compagni conservati: può iniziare una scalata.</p>
+    <div class="riga"><button class="pri" id="ok">Torna al menu</button>${ancora ? `<button id="altro">Un altro (${u.costo} punti)</button>` : ''}</div></div>`;
+  scrollTo(0, 0); $('#ok').addEventListener('click', home); $('#altro')?.addEventListener('click', () => apriUovo(k));
 }
 /** Le forme che non sono una voce a sé: Megaevoluzioni, Gigamax e quelle solo estetiche. */
 function altreForme(sp) {

@@ -5,7 +5,8 @@ const sp = id => Dex.species.get(id);
 export const forza = id => Object.values(sp(id).baseStats).reduce((a, b) => a + b, 0);
 const speciale = s => s.tags.some(t => ['Restricted Legendary', 'Mythical', 'Sub-Legendary', 'Paradox', 'Ultra Beast'].includes(t));
 const baby = s => s.eggGroups[0] === 'Undiscovered' && s.evos.length > 0 && !s.prevo;
-export const evoluzioni = id => sp(id).evos.map(sp).filter(x => [null, 'Past'].includes(x.isNonstandard) && !x.battleOnly).map(x => x.id);
+// Meltan si evolve solo con Pokémon GO e nei dati di Showdown non ha evoluzioni
+export const evoluzioni = id => (sp(id).id === 'meltan' ? ['Melmetal'] : sp(id).evos).map(sp).filter(x => [null, 'Past'].includes(x.isNonstandard) && !x.battleOnly).map(x => x.id);
 /** Stadio base. I baby contano solo se senza di loro la linea non avrebbe evoluzioni: Pikachu e non Pichu, ma Riolu e non Lucario. */
 export function formaBase(id) {
   let s = sp(id);
@@ -31,7 +32,7 @@ const IN_GEN9 = new Set(Object.keys(Teams.getGenerator('gen9randombattle').rando
 const diversa = s => { const b = sp(s.baseSpecies); return s.types.join() !== b.types.join() || Object.keys(s.baseStats).some(k => s.baseStats[k] !== b.baseStats[k]); };
 const inLinea = s => s.prevo && sp(s.prevo).evos.includes(s.name) || s.evos.some(e => sp(e).prevo === s.name);
 const TUTTE = Dex.species.all().filter(s => s.num > 0 && s.num <= 1025 && [null, 'Past'].includes(s.isNonstandard) && !s.battleOnly && !s.isMega && !s.isPrimal && !/Gmax|Totem|Starter|Eternamax/.test(s.forme)
-  && (s.name === s.baseSpecies || IN_GEN9.has(s.id) || inLinea(s) || !s.requiredItem && !s.requiredItems && diversa(s))).map(s => s.id);
+  && (s.name === s.baseSpecies || IN_GEN9.has(s.id) && (!s.requiredItem && !s.requiredItems || s.baseSpecies === 'Ogerpon') || inLinea(s) || !s.requiredItem && !s.requiredItems && diversa(s))).map(s => s.id);
 export const SPECIALI = TUTTE.filter(id => speciale(sp(id)));
 const piccolo = id => baby(sp(id)) && !speciale(sp(id)) && evoluzioni(id).every(e => formaBase(e) !== id);
 /** Gli stadi base di tutte le linee, senza leggendari. */

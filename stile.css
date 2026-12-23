@@ -299,3 +299,4 @@ textarea{font:inherit;font-size:16px;width:100%;margin-top:10px;padding:10px 12p
 #copertina h3{margin:14px 0 0}#copertina .riga{margin-top:12px}
 .terna button{touch-action:manipulation}.terna button:active{border-color:var(--ac)}#scegli-cop:focus{outline:0}#scegli-cop .ora{margin:0}#cop-fondo{display:block;height:1px}
 .cerca-dex{margin-top:10px}.forme{margin:12px 0}.forme .voce{padding:7px 3px 5px}
+.voce-s small{display:block;color:var(--mu);line-height:1.3}
