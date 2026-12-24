@@ -28,8 +28,8 @@ export const NOMI_ALLEN = ['Fabio', 'Giulia', 'Marta', 'Luca', 'Sara', 'Davide',
 export const NATURE = { Hardy: 'Ardita', Lonely: 'Schiva', Brave: 'Audace', Adamant: 'Decisa', Naughty: 'Birbona', Bold: 'Sicura', Docile: 'Docile', Relaxed: 'Placida', Impish: 'Scaltra', Lax: 'Fiacca', Timid: 'Timida', Hasty: 'Lesta', Serious: 'Seria', Jolly: 'Allegra', Naive: 'Ingenua', Modest: 'Modesta', Mild: 'Mite', Quiet: 'Quieta', Bashful: 'Ritrosa', Rash: 'Ardente', Calm: 'Calma', Gentle: 'Gentile', Sassy: 'Vivace', Careful: 'Cauta', Quirky: 'Furba' };
 export const CLASSI = ['youngster', 'lass', 'bugcatcher', 'hiker', 'camper', 'picnicker', 'beauty', 'blackbelt', 'birdkeeper', 'sailor', 'swimmerf', 'swimmer', 'psychicf', 'psychic', 'gentleman', 'scientist', 'worker', 'guitarist', 'fisherman', 'roughneck', 'pokemaniac', 'ruinmaniac', 'gardener', 'ninjaboy', 'parasollady', 'battlegirl'];
 // grafica di Pokémon Showdown (scaricata in img/ da tools/scarica-grafica.mjs)
-export const RITRATTI = ['nurse', 'veteran', 'youngster', 'acetrainer', 'pokemonbreederf'];
-export const ICONE_PNG = ['potion', 'focus-band', 'revive', 'rare-candy', 'poke-ball', 'master-ball', 'tm-normal', 'leaf-stone', 'dynamax-band'];
+export const RITRATTI = ['nurse', 'veteran', 'veteranf', 'gambler', 'hexmaniac-gen6', 'acetrainercouple', 'youngster', 'acetrainer', 'pokemonbreederf'];
+export const ICONE_PNG = ['potion', 'focus-band', 'revive', 'rare-candy', 'poke-ball', 'master-ball', 'tm-normal', 'leaf-stone', 'dynamax-band', 'fresh-water', 'soothe-bell', 'energy-root', 'moomoo-milk', 'lucky-egg', 'amulet-coin', 'relic-statue'];
 export const SFONDI = ['forest', 'beach', 'earthycave', 'darkmeadow', 'meadow', 'orasdesert', 'city', 'icecave', 'elite4drake', 'skypillar', 'leaderwallace', 'aquacordetown', 'dampcave', 'darkcity', 'darkbeach', 'desert', 'orassea', 'library'];
 export const SHINY = 4096;      // un Pokémon ogni 4096 è shiny, come nei giochi dalla sesta generazione in poi
 export const rnd = n => Math.floor(Math.random() * n);
@@ -73,6 +73,8 @@ export function iconaPoke(specie, cls = '') {      // icona piccola dal foglio 4
 export const iconaFoglio = (n, cls = '') => `<span class="picona ${cls}" style="background-position:-${n % 12 * 40}px -${Math.floor(n / 12) * 30}px"></span>`;
 export const daFoglio = n => `<span class="sicona" style="background-position:-${n % 16 * 24}px -${Math.floor(n / 16) * 24}px"></span>`;
 export const iconaStrum = item => PER_ABILITA[item] ? png(PER_ABILITA[item][1]) : item ? daFoglio(Dex.items.get(item).spritenum || 0) : '';
+/** Icona di un oggetto dal nome inglese: dal foglio di Showdown o, per quelli che il motore non conosce, dal suo file. */
+export const oggetto = nome => Dex.items.get(nome).exists ? daFoglio(Dex.items.get(nome).spritenum) : png(nome.toLowerCase().replace(/ /g, '-'));
 export const png = n => `<img class="ico" src="img/sprites/itemicons/${n}.png" alt="">`;
 /** Altoparlante, acceso o spento. */
 export const altoparlante = si => `<svg class="alt" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${si ? '<path d="M16 9c1.6 1.7 1.6 4.3 0 6M18.5 6.5c3 3 3 8 0 11"' : '<path d="M16.5 9.5l5 5m0-5l-5 5"'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -313,7 +315,7 @@ export const lato = id => id.startsWith('p1') ? 'mio' : 'nem';
 export const REAZIONI = ['Bel colpo!', 'Che sfortuna!', 'Ben giocata!', 'Non ci credo!', 'Ci penso un attimo', 'Che bella sfida!'];
 /** Nome del posto vuoto quando in doppio si ha un Pokémon solo. */
 export const VUOTO = '-';
-/** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa, musica, reagisci } */
+/** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa, musica, reagisci, amico (in cooperativa, chi lotta dalla stessa parte) } */
 export function apriLotta(info) {
   let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
   luce(info.sfondo); app.className = 'p-lotta';
@@ -322,7 +324,7 @@ export function apriLotta(info) {
       <div class="balls" id="contaNem"></div><button id="audio" class="lieve"></button><button id="rapida" class="lieve"></button></div>
     <div class="arena"><div class="campo"><div class="battle" id="campo"></div><div class="detto mio" hidden></div><div class="detto suo" hidden></div></div>
     <div class="log" id="log" role="log"></div></div>
-    <div id="comandi"></div>${info.reagisci ? `<div class="frasi" role="group" aria-label="Frasi per ${esc(info.nome)}">${REAZIONI.map((t, i) => `<button data-frase="${i}">${t}</button>`).join('')}</div>` : ''}`;
+    <div id="comandi"></div>${info.reagisci ? `<div class="frasi" role="group" aria-label="Frasi per ${esc(info.amico || info.nome)}">${REAZIONI.map((t, i) => `<button data-frase="${i}">${t}</button>`).join('')}</div>` : ''}`;
   const logEl = $('#log'), box = $('#comandi');
   const scrivi = (t, cls = '') => { const p = document.createElement('p'); p.innerHTML = t; if (cls) p.className = cls; logEl.append(p); logEl.scrollTop = logEl.scrollHeight; };
   scrivi(info.intro);
@@ -337,6 +339,7 @@ export function apriLotta(info) {
     const a = r.split('|'), k = a[1];
     if (k === 'switch' || k === 'drag') return lato(a[2]) === 'mio' ? `Vai, ${esc(nomeDa(a[2]))}!` : info.selvatico ? '' : `${esc(info.nome)} manda in campo ${esc(nomeDa(a[2]))}!`;
     if (k === 'move') return `${nem(a[2])} usa <b>${esc(nMossa(a[3]))}</b>!`;
+    if (k === '-message') return esc(a[2]);      // reliquie
     if (a.includes('[silent]')) return '';      // cambi di PS del Dynamax: li mostra già la barra
     if (k === '-damage' || k === '-heal') {
       const da = (a[4] || '').replace('[from] ', '').replace(/^(item|ability|move): /, '');
@@ -379,8 +382,8 @@ export function apriLotta(info) {
   /** Mostra una frase sul campo e nel registro: mia, oppure dell'altro giocatore. */
   const reazione = (n, mia) => {
     const t = REAZIONI[n], e = $(mia ? '.detto.mio' : '.detto.suo'); if (!t || !e) return;
-    e.textContent = t; e.hidden = true; void e.offsetWidth; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 3200);
-    scrivi(`${mia ? 'Tu' : esc(info.nome)}: ${t}`, 'frase');
+    e.classList.toggle('amico', !!info.amico); e.textContent = info.amico && !mia ? `${info.amico}: ${t}` : t; e.hidden = true; void e.offsetWidth; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 3200);
+    scrivi(`${mia ? 'Tu' : esc(info.amico || info.nome)}: ${t}`, 'frase');
   };
   const frasi = [...app.querySelectorAll('[data-frase]')];
   frasi.forEach(b => b.addEventListener('click', () => { info.reagisci(+b.dataset.frase); reazione(+b.dataset.frase, true); frasi.forEach(x => { x.disabled = true; }); setTimeout(() => frasi.forEach(x => { x.disabled = false; }), 3000); }));
@@ -391,16 +394,16 @@ export function apriLotta(info) {
   if (!VELOCE) musica(info.musica || 'allenatore');
   $('#rapida').addEventListener('click', () => { rapida = !rapida; localStorage.setItem(CHIAVE_RAPIDA, rapida ? '1' : '0'); campo.velocita(rapida); scriviRapida(); });
 
-  /** Chiede la mossa al giocatore. req è la richiesta di Showdown; per i suggerimenti nemico = { types, ability, item } e mio = miei(...). */
-  const chiedi = async (req, nemico, mio) => {
+  /** Chiede la mossa al giocatore. req è la richiesta di Showdown; per i suggerimenti nemico = { types, ability, item } e mio = miei(...). mie: in cooperativa, quali Pokémon della squadra comanda chi sceglie. */
+  const chiedi = async (req, nemico, mio, mie) => {
     const n = (req.forceSwitch || req.active).length;
     if (n === 1) return chiediUno(req, nemico, mio);
     // in doppio si sceglie un Pokémon alla volta; chi è esausto passa
     const fatte = [], miei = req.side.pokemon, ko = p => !p || p.condition.endsWith('fnt');
-    const passa = k => req.forceSwitch ? !req.forceSwitch[k] || !miei.some((p, i) => !ko(p) && !p.active && !fatte.includes('switch ' + (i + 1))) : ko(miei[k]) || miei[k].commanding;
+    const passa = k => req.forceSwitch ? !req.forceSwitch[k] || mie && !mie[k] || !miei.some((p, i) => !ko(p) && !p.active && (!mie || mie[i]) && !fatte.includes('switch ' + (i + 1))) : ko(miei[k]) || miei[k].commanding || mie && !mie[k];
     for (let k = 0; k < n;) {
       if (passa(k)) { fatte[k++] = 'pass'; continue; }
-      const prima = fatte.findLastIndex(x => x !== 'pass'), v = await chiediUno(req, nemico, mio?.[k], { k, fatte, indietro: prima >= 0 });
+      const prima = fatte.findLastIndex(x => x !== 'pass'), v = await chiediUno(req, nemico, mio?.[k], { k, fatte, mie, indietro: prima >= 0 });
       if (v === 'resa') return v;
       if (v === 'tutti') return 'move 1, move 1';
       if (v === 'indietro') { k = prima; fatte.length = k; } else fatte[k++] = v;
@@ -413,9 +416,9 @@ export function apriLotta(info) {
     const scegli = v => { box.innerHTML = ''; ok(v); };
     const squadra = req.side.pokemon.map((p, i) => {
       const [ps, max] = p.condition.split(' ')[0].split('/').map(Number), ko = p.condition.endsWith('fnt'), det = p.details.split(', '), lv = det.find(x => /^L\d/.test(x));
-      return { i, ko, finto: p.ident.endsWith(': ' + VUOTO), entra: usato('switch ' + (i + 1)) || !!doppio?.fatte.includes('switch ' + (i + 1)), attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
+      return { i, ko, mio: !doppio?.mie || doppio.mie[i], finto: p.ident.endsWith(': ' + VUOTO), entra: usato('switch ' + (i + 1)) || !!doppio?.fatte.includes('switch ' + (i + 1)), attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
     });
-    const elenco = forzato => `<div class="squadra">${squadra.filter(p => !p.finto).map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo || p.entra ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.entra ? 'Sta entrando' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
+    const elenco = forzato => `<div class="squadra">${squadra.filter(p => !p.finto && p.mio).map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo || p.entra ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.entra ? 'Sta entrando' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
     const collega = () => box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => scegli('switch ' + b.dataset.sw)));
     const torna = doppio?.indietro ? '<button id="indietro">Indietro</button>' : '', ascoltaTorna = () => $('#indietro')?.addEventListener('click', () => scegli('indietro'));
     if (req.forceSwitch) { box.innerHTML = '<h2>Chi mandi in campo?</h2>' + elenco(true) + (torna && `<div class="piede">${torna}</div>`); ascoltaTorna(); return collega(); }
@@ -441,7 +444,7 @@ export function apriLotta(info) {
     /** Le caselle fra cui scegliere il bersaglio; vuoto se non serve sceglierlo. */
     const bersagli = (t, stato) => {
       if (!doppio || !DA_MIRARE.includes(t)) return [];
-      const nem = nemici.map((f, i) => f && { loc: i + 1, ...f }).filter(Boolean), io = squadra[k], am = conCompagno ? [{ loc: k - 2, nome: compagno.nome, specie: compagno.specie, pct: compagno.pct, mio: 'Il tuo compagno' }] : [];
+      const nem = nemici.map((f, i) => f && { loc: i + 1, ...f }).filter(Boolean), io = squadra[k], am = conCompagno ? [{ loc: k - 2, nome: compagno.nome, specie: compagno.specie, pct: compagno.pct, mio: info.amico ? 'Di ' + esc(info.amico) : 'Il tuo compagno' }] : [];
       if (t === 'adjacentAlly') return am.length ? am : [{ loc: k - 2 }];
       if (t === 'adjacentAllyOrSelf') return [{ loc: -(k + 1), nome: io.nome, specie: io.specie, pct: io.pct, mio: 'Se stesso' }, ...am];
       nem.reverse();      // nell'ordine in cui si vedono sul campo, da sinistra a destra
@@ -467,18 +470,18 @@ export function apriLotta(info) {
         return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span>${doppio && AMPIEZZA[bers] && base.category !== 'Status' ? `<span>${AMPIEZZA[bers]}</span>` : ''}</small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff">${t}</small>`).join('')}</span>${badge(ef)}</button>`; }).join('')}</div>
         <div class="riga azioni">
           ${soloMetronomo ? '<button id="tutti" class="pri">Metronomo con tutti e due</button>' : ''}
-          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra) ? 'disabled' : ''}>Cambia Pokémon</button>
+          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra && p.mio) ? 'disabled' : ''}>Cambia Pokémon</button>
           ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
           ${torna}${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
         </div>`;
       box.querySelectorAll('[data-pot]').forEach(b => b.addEventListener('click', () => { pot = pot === b.dataset.pot ? '' : b.dataset.pot; menu(); }));
       box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => mira(b.dataset.mv - 1, ...mire[b.dataset.mv - 1]))); ascoltaTorna(); $('#tutti')?.addEventListener('click', () => scegli('tutti'));
       $('#cambia').addEventListener('click', () => { box.innerHTML = '<h2>Cambia con</h2>' + elenco(false); collega(); $('#annulla').addEventListener('click', menu); });
-      $('#resa')?.addEventListener('click', () => { if (confirm('Vuoi arrenderti? Perdi questa lotta.')) scegli('resa'); });
+      $('#resa')?.addEventListener('click', () => { if (confirm(info.amico ? `Vuoi arrenderti? Tu e ${info.amico} perdete questa lotta.` : 'Vuoi arrenderti? Perdi questa lotta.')) scegli('resa'); });
     };
     menu();
   });
-  return { scrivi, reazione, mostra: (righe, subito) => campo.mostra(righe, subito), chiudi: () => { zitto(); campo.chiudi(); }, chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
+  return { scrivi, reazione, mostra: (righe, subito) => { window.diario = [...(window.diario || []), ...righe.filter(r => r.length > 1)].slice(-25); return campo.mostra(righe, subito); }, chiudi: () => { zitto(); campo.chiudi(); }, chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
 }
 // righe nuove del registro viste da un lato: PS esatti per i propri Pokémon, percentuali per gli altri
 export function righeDa(log, da, chi = 'p1') {
@@ -492,7 +495,7 @@ export function righeDa(log, da, chi = 'p1') {
 }
 /** Chi ha messo KO e quanti danni ha fatto (in percentuale dei PS), per ogni Pokémon delle due squadre: [{ nome: { ko, danni } }, ...]. */
 export function bilancio(log) {
-  const conti = [{}, {}], attivo = {}, ps = {}, colpito = {}; let mossa = null;
+  const conti = [{}, {}], attivo = {}, ps = {}, colpito = {}, prima = {}; let mossa = null;
   const voce = (l, n) => conti[l][n] ||= { ko: 0, danni: 0 }, ident = x => [+x[1] - 1, nomeDa(x)], parte = c => { const [a, b] = c.split(' ')[0].split('/').map(Number); return b ? a / b : 0; };
   let doppio = false; const di = a => a.map(x => /^\[of\] (p[12][a-z]?: .*)/.exec(x)?.[1]).find(Boolean), solo = l => doppio ? null : attivo[`p${l + 1}a`];
   for (let i = 0; i < log.length; i++) {
@@ -500,7 +503,11 @@ export function bilancio(log) {
     let r = log[i]; if (r.startsWith('|split|')) { r = log[i + 1]; i += 2; }
     const a = r.split('|'), k = a[1]; if (!/^p[12][a-z]?: /.test(a[2] || '')) continue;
     const [l, n] = ident(a[2]), chi = l + n, posto = a[2].slice(0, 3).replace(':', 'a');
-    if (k === 'switch' || k === 'drag' || k === 'replace') { attivo[posto] = n; voce(l, n); ps[chi] = parte(a[4]); }
+    if (k === 'switch' || k === 'drag') { attivo[posto] = n; ps[chi] = parte(a[4]); prima[posto] = { ...voce(l, n) }; }
+    else if (k === 'replace') {      // finisce un'Illusione: ciò che ha fatto da travestito passa a chi c'era davvero
+      const finto = attivo[posto], v = voce(l, n), f = voce(l, finto); for (const x of ['ko', 'danni']) { v[x] += f[x] - prima[posto][x]; f[x] = prima[posto][x]; }
+      attivo[posto] = n; ps[chi] = ps[l + finto]; if (colpito[l + finto]) colpito[chi] = colpito[l + finto]; if (mossa?.[0] === l && mossa[1] === finto) mossa = [l, n];
+    }
     else if (k === 'move') mossa = [l, n];
     else if (k === '-heal') ps[chi] = parte(a[3]);
     else if (k === '-damage') {
@@ -513,8 +520,9 @@ export function bilancio(log) {
 }
 export const scambiaLati = r => r.replace(/(^|[|\s])p([12])(?=[ab]?:|\||$)/g, (_, a, n) => a + 'p' + (3 - n));
 /** Porta avanti una lotta fino alla fine. avversario(): scelta di p2 (IA o giocatore in rete). dopo(da): avvisa che ci sono righe nuove.
+ *  scelgo(): scelta di p1, se non la fa solo chi guarda (cooperativa: allora p2 è il computer).
  *  registro: elenco delle scelte già fatte, [lato, scelta]; se non è vuoto la lotta riprende da lì, e si allunga a ogni scelta nuova (salva() la conserva). */
-export async function conduci(battle, campo, avversario, { nemico = () => visti(battle.p2), dopo, annullata = () => false, registro = [], salva = () => {} } = {}) {
+export async function conduci(battle, campo, avversario, { nemico = () => visti(battle.p2), dopo, scelgo, annullata = () => false, registro = [], salva = () => {} } = {}) {
   let letto = 0, subito = registro.length > 0;
   const gioca = (chi, v) => { if (v === 'resa') battle.lose(chi); else if (!battle.choose(chi, v)) return false; return true; };
   for (const [chi, v] of registro) gioca(chi, v);
@@ -527,18 +535,18 @@ export async function conduci(battle, campo, avversario, { nemico = () => visti(
     // se il registro cresce il turno si è svolto: prima di chiedere altro va mostrato
     const serve = s => !battle.ended && battle.log.length === letto && s.activeRequest && !s.activeRequest.wait && !s.isChoiceDone();
     const io = async () => {
-      while (serve(battle.p1)) {
-        const v = await campo.chiedi(battle.p1.activeRequest, nemico(), miei(battle.p1));
+      for (let i = 0; serve(battle.p1); i++) {
+        const v = await (scelgo ? scelgo(i > 0) : campo.chiedi(battle.p1.activeRequest, nemico(), miei(battle.p1)));
         if (battle.ended) return;
         if (!scegli('p1', v)) toast('Scelta non valida');
-        else if (serve(battle.p2)) campo.attesa(dopo ? 'In attesa dell\'avversario…' : '');
+        else if (!scelgo && serve(battle.p2)) campo.attesa(dopo ? 'In attesa dell\'avversario…' : '');
       }
     };
     const altro = async () => {
       for (let i = 0; serve(battle.p2) && i < 20; i++) {
         const v = await avversario(i);
         if (battle.ended) return;
-        if (!scegli('p2', v) && i > 2 && !dopo) scegli('p2', 'default');
+        if (!scegli('p2', v) && i > 2 && (!dopo || scelgo)) scegli('p2', 'default');
       }
     };
     if (!dopo) { await altro(); await io(); continue; }

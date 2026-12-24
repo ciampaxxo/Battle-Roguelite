@@ -3,6 +3,7 @@ import { provaPonte } from './ponte.js';
 import { suoni, regola, verso } from './suoni.js';
 import { esportaProgressi, leggiProgressi, applicaProgressi, riassunto } from './salvataggio.js';
 import { sezioneCopertina, ascoltaCopertina } from './copertina.js';
+import { copiaDettagli } from './errori.js';
 import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
 
 const META = document.querySelector('meta[name=versione]');
@@ -20,16 +21,33 @@ async function installa() {
   if (outcome === 'accepted') toast('Installazione avviata: tra poco trovi Roguelite tra le tue app'); ridisegna();
 }
 const INVITO = 'Si apre a schermo intero, come le altre app, e funziona anche senza connessione.';
-/** Striscia della pagina iniziale: una nuova versione da caricare, altrimenti l'invito a installare. */
+/** Striscia della pagina iniziale: una nuova versione da caricare, una copia dei progressi da rifare, altrimenti l'invito a installare. */
 export const strisciaApp = () => uscita ? striscia(`È uscita la versione ${esc(uscita)}`, 'Stai ancora usando la ' + VERSIONE, 'aggiorna', 'Aggiorna')
+  : daCopiare() ? striscia('Salva una copia dei progressi', 'Stanno solo in questo browser: se ne cancelli i dati vanno persi. Bastano pochi secondi.', 'copia-ora', 'Salva il file', '<button id="copia-poi">Più tardi</button>')
   : aperta() || !window.invitoApp && !IOS ? '' : striscia('Installa l\'app', INVITO, 'installa', IOS ? 'Come si fa' : 'Installa');
-const striscia = (titolo, testo, id, pulsante) => `<div class="ripresa app"><img src="icon-192.png" alt="" width="48" height="48"><span class="chi"><b>${titolo}</b><small>${testo}</small></span><button class="pri" id="${id}">${pulsante}</button></div>`;
+const striscia = (titolo, testo, id, pulsante, altro = '') => `<div class="ripresa app"><img src="icon-192.png" alt="" width="48" height="48"><span class="chi"><b>${titolo}</b><small>${testo}</small></span><button class="pri" id="${id}">${pulsante}</button>${altro}</div>`;
 export function ascoltaApp() {
   $('#installa')?.addEventListener('click', installa); $('#aggiorna')?.addEventListener('click', () => location.reload());
+  $('#copia-ora')?.addEventListener('click', async () => { await salvaCopia(); ridisegna(); }); $('#copia-poi')?.addEventListener('click', () => { localStorage.setItem(COPIA, JSON.stringify({ ...leggiCopia(), rinvio: Date.now() + 7 * GIORNO })); ridisegna(); });
 }
 function ridisegna() { if ($('#m-rogue')) dispatchEvent(new Event('modalita')); else if ($('#imp')) impostazioni(); }
 addEventListener('installabile', ridisegna);
 addEventListener('appinstalled', () => { window.invitoApp = null; ridisegna(); });
+
+// ---------- copia dei progressi ----------
+const COPIA = 'copia', GIORNO = 864e5;      // { fatta, rinvio }: resta su questo dispositivo, non si sposta con i progressi
+const leggiCopia = () => JSON.parse(localStorage.getItem(COPIA) || '{}');
+const segnaCopia = () => localStorage.setItem(COPIA, JSON.stringify({ fatta: Date.now() }));
+/** Si ricorda la copia solo a chi ha qualcosa da perdere, ogni due settimane. */
+function daCopiare() {
+  const m = JSON.parse(localStorage.getItem('scalata-meta') || '{}'), c = leggiCopia();
+  return (Object.values(m.dex || {}).filter(x => x === 2).length >= 10 || (m.compagni || []).length >= 3) && Date.now() - (c.fatta || 0) > 14 * GIORNO && Date.now() > (c.rinvio || 0);
+}
+async function salvaCopia() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await esportaProgressi()], { type: 'text/plain' })); a.download = `roguelite-progressi-${new Date().toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  segnaCopia(); toast('Copia salvata: la ricarichi da Impostazioni, Sposta i progressi');
+}
+const ultimaCopia = () => { const { fatta } = leggiCopia(); return fatta ? `Ultima copia: ${new Date(fatta).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Non hai ancora fatto una copia da questo dispositivo.'; };
 
 // ---------- aggiornamenti ----------
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') {      // su localhost no: durante lo sviluppo i file cambiano di continuo
@@ -95,31 +113,31 @@ export function impostazioni() {
   app.innerHTML = `${testataCon('skypillar', 'Impostazioni', '', '<button id="modi" class="ind">Modalità</button>')}
     <div class="imp" id="imp">
       <section><h2>App</h2>${guida}</section>
-      <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo che cosa è già scaricato…</p></div><p class="mu">Solo la draft con un amico ha sempre bisogno della connessione.</p></section>
+      <section><h2>Giocare senza connessione</h2><div id="sprite"><p class="mu">Controllo che cosa è già scaricato…</p></div><p class="mu">Solo le partite online hanno sempre bisogno della connessione.</p></section>
       <section><h2>Suoni</h2><label class="opzione"><span><b>Suoni attivi</b><small>Musica e versi si sentono durante le lotte.</small></span><input type="checkbox" role="switch" id="attivi" ${suoni.attivi ? 'checked' : ''}></label>
         <label class="volume">Musica<input type="range" id="v-musica" min="0" max="100" value="${Math.round(suoni.musica * 100)}"></label><label class="volume">Versi dei Pokémon<input type="range" id="v-versi" min="0" max="100" value="${Math.round(suoni.versi * 100)}"></label></section>
-      <section><h2>Sposta i progressi</h2><p>Qui hai ${riassunto()}.</p><p class="mu">Copia il codice su questo dispositivo e incollalo sull'altro, per esempio da Safari all'app installata.</p>
+      <section><h2>Sposta i progressi</h2><p>Qui hai ${riassunto()}.</p><p class="mu">Copia il codice su questo dispositivo e incollalo sull'altro, per esempio da Safari all'app installata. Il file va bene anche come copia di sicurezza: tienilo da parte. <span id="p-ultima">${ultimaCopia()}</span></p>
         <div class="riga"><button class="pri" id="p-copia">Copia il codice</button><button id="p-file">Salva in un file</button></div>
         <details><summary>Ho un codice o un file da un altro dispositivo</summary><textarea id="p-testo" rows="3" placeholder="Incolla qui il codice" aria-label="Codice dei progressi" autocomplete="off" spellcheck="false"></textarea><p class="errore" id="p-errore" role="alert" hidden></p><div class="riga"><button class="pri" id="p-carica">Carica il codice</button><label class="bottone">Apri un file<input type="file" id="p-apri" accept=".txt,text/plain" hidden></label></div></details></section>
       ${sezioneCopertina()}
       <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
       <section><h2>Partite online</h2><p>Se le vostre reti bloccano il collegamento diretto, la partita passa cifrata da un server pubblico.</p><p class="mu" id="esitoponte" role="status">Controlla che da qui sia raggiungibile.</p><div class="riga"><button id="provaponte">Prova il ponte</button></div></section>
+      <section><h2>Segnala un problema</h2><p>Copia i dettagli e mandali a chi sviluppa il gioco: versione, dispositivo, punto della partita ed errori recenti. I nomi dei giocatori non ci sono.</p><div class="riga"><button id="dettagli">Copia i dettagli</button></div></section>
       <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
     </div>`;
   $('#attivi').addEventListener('change', e => regola({ attivi: e.target.checked }));
   $('#v-musica').addEventListener('input', e => regola({ musica: e.target.value / 100 }));
   $('#v-versi').addEventListener('change', e => { regola({ versi: e.target.value / 100 }); verso('audio/cries/pikachu.mp3'); });      // si sente subito quanto è forte
-  $('#p-copia').addEventListener('click', async () => { const c = await esportaProgressi(); try { await navigator.clipboard.writeText(c); toast('Codice copiato'); } catch { prompt('Copia il codice:', c); } });
-  $('#p-file').addEventListener('click', async () => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await esportaProgressi()], { type: 'text/plain' })); a.download = `roguelite-progressi-${new Date().toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  });
+  $('#p-copia').addEventListener('click', async () => { const c = await esportaProgressi(); try { await navigator.clipboard.writeText(c); toast('Codice copiato'); segnaCopia(); $('#p-ultima').textContent = ultimaCopia(); } catch { prompt('Copia il codice:', c); } });
+  $('#p-file').addEventListener('click', async () => { await salvaCopia(); $('#p-ultima').textContent = ultimaCopia(); });
   const carica = async testo => {
     const e = $('#p-errore'); e.hidden = true;
-    try { const x = await leggiProgressi(testo); if (!confirm(`Il codice del ${new Date(x.quando).toLocaleDateString('it-IT')} contiene: ${riassunto(x.d)}.\n\nPrende il posto di ciò che hai qui: ${riassunto()}. Continuo?`)) return; applicaProgressi(x); location.reload(); }
+    try { const x = await leggiProgressi(testo); if (!confirm(`Il codice del ${new Date(x.quando).toLocaleDateString('it-IT')} contiene: ${riassunto(x.d)}.\n\nPrende il posto di ciò che hai qui: ${riassunto()}. Continuo?`)) return; applicaProgressi(x); segnaCopia(); location.reload(); }
     catch (er) { e.textContent = er.message; e.hidden = false; }
   };
   $('#p-carica').addEventListener('click', () => carica($('#p-testo').value));
   $('#p-apri').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) carica(f.size < 5e6 ? await f.text() : ''); });
+  $('#dettagli').addEventListener('click', async () => { if (await copiaDettagli()) toast('Dettagli copiati'); });
   $('#provaponte').addEventListener('click', async e => {
     const b = e.currentTarget, p = $('#esitoponte'); b.disabled = true; p.textContent = 'Provo i server…';
     const [si, tutti] = await provaPonte(); b.disabled = false;

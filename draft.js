@@ -1,9 +1,10 @@
 // Modalità Draft: si costruisce la squadra a turni (Pokémon, abilità, mosse, EV e IV, nature, strumenti), poi si lotta.
-// Abilità e mosse sono casuali e qualsiasi Pokémon può averle. Sfide contro il computer e scalata; online con un amico la draft o le battaglie Metronomo.
+// Abilità e mosse sono casuali e qualsiasi Pokémon può averle. Contro il computer: sfide, scalata e battaglie Metronomo. Online con un amico: draft, Metronomo o cooperativa.
 import { Battle, Dex } from './engine/showdown.js';
 import { bilancio, TIPI, MOSSE_INUTILI, MOSSE_DOPPIO, VUOTO, visti, inDoppio, sceltaIADoppio, miei, $, app, esc, rnd, pesca, mischia, toast, testataCon, tipoHTML, iconaPoke, cartaPoke, cartaMossa, statHTML, tipoIco, TOCCO, iconaStrum, png, daFoglio, sprite, ritratto, nMossa, dMossa, nStrum, dStrum, nAbil, dAbil, bst, POOL, NATURE, NOMI_ALLEN, CLASSI, SFONDI, STRUMENTI_TIPO, STATO_UTILI, FORMATO, VELOCE, sceltaIA, valutaMossa, apriLotta, conduci, righeDa, SHINY } from './comune.js';
 import { copertina, spriteCopertina } from './copertina.js';
 import { strumentiUtili } from './strumenti.js';
+import { segnala } from './errori.js';
 import { nuovoCodice, apriStanza, entraStanza } from './rete.js';
 
 const LIVELLO = 100, IN_SQUADRA = 6;
@@ -21,6 +22,9 @@ const fasiDi = conTera => conTera ? FASI : FASI.filter(f => f.id !== 'tera');
 // Scalata draft: quanti Pokémon ha ogni avversario e quanto sceglie bene (0 = a caso, 1 = sempre il meglio)
 const AVVERSARI = [[3, 0], [3, .2], [4, .2], [4, .4], [5, .4], [5, .6], [6, .6], [6, .75], [6, .9], [6, 1]];
 const VITE = 2;
+// Cooperativa: 3 Pokémon a testa, in doppio, contro questi avversari
+const COOP = { quanti: 3, avversari: [[3, 0], [3, .2], [4, .3], [4, .5], [5, .6], [5, .8], [6, .85], [6, 1]] };
+const grandezza = P => P.quanti || IN_SQUADRA;
 const STATS = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
 
 // ---------- cosa può uscire (regole di Pokedraft: sempre tre proposte a caso, senza ripetizioni nella squadra) ----------
@@ -182,7 +186,7 @@ function sceltaBotLotta(battle) {
 
 // ---------- salvataggi ----------
 const CHIAVE = 'draft2-partita', CHIAVE_META = 'draft-meta', OSPITO = 'draft-ospito', OSPITE = 'draft-ospite';      // partita col computer, preferenze, partita online di chi ospita e di chi è ospite
-const meta = Object.assign({ nome: '', regole: {}, record: 0, vette: 0, vinte: 0, perse: 0 }, JSON.parse(localStorage.getItem(CHIAVE_META) || '{}'));
+const meta = Object.assign({ nome: '', regole: {}, record: 0, vette: 0, vinte: 0, perse: 0, metroV: 0, metroP: 0 }, JSON.parse(localStorage.getItem(CHIAVE_META) || '{}'));
 const salvaMeta = () => localStorage.setItem(CHIAVE_META, JSON.stringify(meta));
 const leggi = (k = CHIAVE) => JSON.parse(localStorage.getItem(k) || 'null');
 const salva = P => localStorage.setItem(P.modo === 'online' ? OSPITO : CHIAVE, JSON.stringify(P));
@@ -194,7 +198,7 @@ const testata = (t, s = '', d = '', sfondo = 'city') => testataCon(sfondo, t, s,
 const naturaTesto = n => { const x = Dex.natures.get(n), nome = k => STATS.find(s => s[0] === k)[1]; return x.plus ? `+10% ${nome(x.plus)}, -10% ${nome(x.minus)}` : 'Nessun effetto'; };
 const MAX = 450;      // riempie le barrette delle statistiche al livello 100
 const scheda = (m, extra = '', attr = '') => cartaPoke({ specie: m.specie, shiny: m.shiny, stat: statistiche(m), max: MAX, mosse: m.mosse, abil: m.abil, natura: m.natura && NATURE[m.natura], strum: m.strum, attr, extra: (m.tera ? `<div class="righe"><span><small>Teratipo</small>${tipoHTML(teratipo(m))}</span></div>` : '') + extra });
-const striscia = (nome, sq, qui = -1) => `<div class="striscia"><b>${esc(nome)}</b><span>${[...Array(Math.max(IN_SQUADRA, sq.length))].map((_, i) => `<i class="${i === qui ? 'qui' : ''}${sq[i]?.shiny ? ' shiny' : ''}">${sq[i] ? iconaPoke(sq[i].specie) : ''}</i>`).join('')}</span></div>`;
+const striscia = (nome, sq, qui = -1, quanti = IN_SQUADRA) => `<div class="striscia"><b>${esc(nome)}</b><span>${[...Array(Math.max(quanti, sq.length))].map((_, i) => `<i class="${i === qui ? 'qui' : ''}${sq[i]?.shiny ? ' shiny' : ''}">${sq[i] ? iconaPoke(sq[i].specie) : ''}</i>`).join('')}</span></div>`;
 function cartaOpzione(fase, o, i, m) {
   const a = `data-o="${i}"`, carta = d => `<div class="card click" ${a} ${TOCCO}>${d}</div>`;
   if (fase === 'pokemon') return scheda(dati(o), '', a);
@@ -231,13 +235,13 @@ function esporta(sq) {
 // Nel turno delle mosse si fanno 4 scelte di fila
 const nG = P => P.squadre.length;
 const fasi = P => fasiDi(P.conTera);
-const totale = P => fasi(P).length * IN_SQUADRA * nG(P);
-const passo = P => { const n = nG(P), giro = Math.floor(P.k / n); return { fase: fasi(P)[Math.floor(giro / IN_SQUADRA)], i: giro % IN_SQUADRA, chi: n === 1 ? 0 : (P.k + giro) % 2 }; };
+const totale = P => fasi(P).length * grandezza(P) * nG(P);
+const passo = P => { const n = nG(P), g = grandezza(P), giro = Math.floor(P.k / n); return { fase: fasi(P)[Math.floor(giro / g)], i: giro % g, chi: n === 1 ? 0 : (P.k + giro) % 2 }; };
 /** Tutti i Pokémon che non possono più uscire: quelli delle due squadre e, online, quelli proposti in questo momento all'altro. */
 const occupati = (P, altra) => altra ? [...P.squadre, ...altra.squadre, (passo(altra).fase?.id === 'pokemon' && altra.offerta || []).map(dati)] : P.squadre;
 function preparaOfferta(P, altra) {
   const { fase, i, chi } = passo(P);
-  P.regole ??= {}; P.piano ??= creaPiano(IN_SQUADRA, P.regole);
+  P.regole ??= {}; P.piano ??= creaPiano(grandezza(P), P.regole);
   P.offerta ??= creaOfferta(fase.id, P.squadre[chi], i, occupati(P, altra), P.regole, P.piano[i]);
 }
 /** Segna la scelta e passa alla successiva. */
@@ -246,20 +250,20 @@ function avanza(P, v) {
   applica(fase.id, P.squadre[chi], i, P.offerta, v); P.offerta = null;
   if (fase.id !== 'mosse' || P.squadre[chi][i].mosse.length >= 4) P.k++;
 }
-const scelteFatte = Q => Q.squadre[0].reduce((t, m) => t + (m.mosse?.length || 0), 0) + Q.k - Math.min(Math.max(Q.k - 2 * IN_SQUADRA, 0), IN_SQUADRA);      // una parte: ogni mossa vale una scelta
-const scelteTotali = Q => totale(Q) + 3 * IN_SQUADRA;
-/** Online: a che punto è l'altro. Che cosa sceglie resta segreto. */
+const scelteFatte = Q => Q.squadre[0].reduce((t, m) => t + (m.mosse?.length || 0), 0) + Q.k - Math.min(Math.max(Q.k - 2 * grandezza(Q), 0), grandezza(Q));      // una parte: ogni mossa vale una scelta
+const scelteTotali = Q => totale(Q) + 3 * grandezza(Q);
+/** Online: a che punto è l'altro. Che cosa sceglie resta segreto, tranne che in cooperativa (sq). */
 const progresso = a => a ? `<div class="altro" id="altro">${progressoDentro(a)}</div>` : '';
-const progressoDentro = ({ nome, n, su }) => `<span>${esc(nome)}${n >= su ? ' ha finito' : ` è alla scelta ${n + 1} di ${su}`}</span><span class="barra"><i style="width:${n / su * 100}%"></i></span>`;
+const progressoDentro = ({ nome, n, su, sq }) => `${sq?.length ? `<span class="fila">${sq.map(x => iconaPoke(x)).join('')}</span>` : ''}<span>${esc(nome)}${n >= su ? ' ha finito' : ` è alla scelta ${n + 1} di ${su}`}</span><span class="barra"><i style="width:${n / su * 100}%"></i></span>`;
 const aggiornaAltro = a => { const e = $('#altro'); if (e) e.innerHTML = progressoDentro(a); };
 /** Mostra la scelta da fare; risolve con quella fatta. A draft finita mostra la squadra e aspetta l'altro giocatore. */
 function mostraDraft(P, altro) {
   const { fase, i } = passo(P), mia = P.squadre[0], m = mia[i], tipo = fase?.id === 'pokemon' && P.piano?.[i];
   const titolo = !fase ? 'Squadra completa' : ['leggendario', 'supremo'].includes(tipo) ? 'Scegli un leggendario' : tipo === 'mega' ? 'Scegli chi può megaevolversi' : fase.titolo;
-  const sotto = !fase ? `In attesa che ${esc(altro.nome)} finisca` : `${m ? esc(Dex.species.get(m.specie).name) + ', ' : ''}${fase.id === 'mosse' ? `mossa ${(m.mosse || []).length + 1} di 4` : `${i + 1} di ${IN_SQUADRA}`}`;
+  const sotto = !fase ? `In attesa che ${esc(altro.nome)} finisca` : `${m ? esc(Dex.species.get(m.specie).name) + ', ' : ''}${fase.id === 'mosse' ? `mossa ${(m.mosse || []).length + 1} di 4` : `${i + 1} di ${grandezza(P)}`}`;
   app.innerHTML = `${testata(titolo, sotto, '<button id="esci" class="ind">Menu</button>')}
     <ol class="fasi">${fasi(P).map((f, x, l) => `<li class="${f === fase ? 'qui' : !fase || x < l.indexOf(fase) ? 'fatta' : ''}">${f.nome}</li>`).join('')}</ol>
-    ${progresso(altro)}${striscia('Tu', mia, fase ? i : -1)}`;
+    ${progresso(altro)}${striscia('Tu', mia, fase ? i : -1, grandezza(P))}`;
   $('#esci').addEventListener('click', esciDraft);
   scrollTo(0, 0);
   const schede = `<div class="scelte">${mia.map(x => scheda(x)).join('')}</div>`;
@@ -279,11 +283,11 @@ async function faiDraft(P) {
 /** Online: le due draft vanno avanti insieme, senza aspettarsi. All'ospite arriva solo la sua parte; dell'altro si sa solo quante scelte ha fatto. */
 async function draftInsieme(P, rete) {
   if (!P.parti) {      // il tipo di ogni proposta è uguale per tutti e due
-    const piano = creaPiano(IN_SQUADRA, P.regole);
-    P.parti = [0, 1].map(() => ({ regole: P.regole, conTera: P.conTera, piano, squadre: [[]], k: 0, offerta: null }));
+    const piano = creaPiano(grandezza(P), P.regole);
+    P.parti = [0, 1].map(() => ({ regole: P.regole, conTera: P.conTera, quanti: P.quanti, piano, squadre: [[]], k: 0, offerta: null }));
   }
   const parti = P.parti;
-  const stato = g => ({ nome: P.nomi[g], n: scelteFatte(parti[g]), su: scelteTotali(parti[g]) });
+  const stato = g => ({ nome: P.nomi[g], n: scelteFatte(parti[g]), su: scelteTotali(parti[g]), ...(P.coop ? { sq: parti[g].squadre[0].map(m => m.specie) } : {}) });
   const parte = async (g, scegli) => {
     const Q = parti[g];
     while (Q.k < totale(Q)) {
@@ -304,10 +308,10 @@ async function draftInsieme(P, rete) {
 /** Risolve con i posti in squadra di chi comincia: uno, oppure due nelle lotte in doppio. */
 const quantiCapi = R => R?.doppio || R?.metro ? 2 : 1;
 async function scegliCapo(P, io, sotto, bottone = 'Lotta') {
-  const n = quantiCapi(P.regole), capi = [0, 1].slice(0, n);
+  const n = P.coop ? 1 : quantiCapi(P.regole), capi = [0, 1].slice(0, n);
   while (true) {
     app.innerHTML = `${testata('Squadra pronta', sotto, '<button id="esci" class="ind">Menu</button>')}
-      <p>${n > 1 ? 'Si lotta due contro due: tocca i due Pokémon che vuoi mandare in campo per primi.' : 'Tocca il Pokémon che vuoi mandare in campo per primo.'} <span class="mu">${P.regole?.metro ? 'Tutti conoscono solo Metronomo, che usa una mossa a caso tra quasi tutte. I PP non finiscono mai.' : `Regole: ${esc(regoleTesto(P.regole))}.`}</span></p>
+      <p>${P.coop ? `Lottate fianco a fianco, un Pokémon a testa. Tocca quello che vuoi mandare in campo per primo accanto a quello di ${esc(P.nomi[1 - io])}.` : n > 1 ? 'Si lotta due contro due: tocca i due Pokémon che vuoi mandare in campo per primi.' : 'Tocca il Pokémon che vuoi mandare in campo per primo.'} <span class="mu">${P.regole?.metro ? 'Tutti conoscono solo Metronomo, che usa una mossa a caso tra quasi tutte. I PP non finiscono mai.' : `Regole: ${esc(regoleTesto(P.regole))}.`}</span></p>
       <div class="scelte">${P.squadre[io].map((m, i) => scheda(m, capi.includes(i) ? '<div class="primo">Primo in campo</div>' : '', `data-c="${i}"`)).join('')}</div>
       <div class="piede"><button class="pri grande" id="via">${bottone}</button>${P.regole?.metro ? '' : '<button id="esporta">Esporta la squadra</button>'}</div>`;
     $('#esporta')?.addEventListener('click', () => esporta(P.squadre[io]));
@@ -337,13 +341,27 @@ const inOrdine = (sq, capi) => [...capi.map(c => sq[c]), ...sq.filter((_, i) => 
 let campoAttivo = null;
 /** Una lotta. Risolve con 0 (vince il primo giocatore), 1 oppure null (pareggio). */
 /** Lotta con le regole scelte: Mega e mosse Z dipendono solo dagli strumenti, il Dynamax va riacceso perché il motore lo limita all'ottava generazione. */
-export function creaLotta(R = {}, seme) {      // con lo stesso seme e le stesse scelte la lotta si ripete identica
+export function creaLotta(R = {}, seme, padroni) {      // con lo stesso seme e le stesse scelte la lotta si ripete identica
   const base = Dex.formats.get(FORMATO + (R.tera ? '' : '@@@Terastal Clause'), true), doppio = R.doppio || R.metro;
   const battle = new Battle({ seed: seme, formatid: base.id, format: doppio ? Object.assign(Object.create(Object.getPrototypeOf(base)), base, { gameType: 'doubles', activePerSide: 2 }) : base });
   if (doppio) {      // chi ha un Pokémon solo lascia vuoto il secondo posto: il motore vuole comunque qualcuno, e ci trova un segnaposto già esausto
     const inizio = battle.start, entra = battle.actions.switchIn;
     battle.start = function () { for (const s of this.sides) if (s.pokemon.length === 1) { const p = s.addPokemon({ name: VUOTO, species: 'Ditto', ability: 'Limber', moves: ['transform'], level: 1, evs: {}, ivs: {}, nature: 'Serious' }); p.hp = 0; p.fainted = true; } return inizio.call(this); };
     battle.actions.switchIn = function (p, posto, ...altro) { if (p?.name !== VUOTO) return entra.call(this, p, posto, ...altro); p.side.active[posto] = p; p.isActive = true; p.position = posto; p.side.pokemonLeft = 1; return false; };
+  }
+  if (padroni) {      // cooperativa: p1 è di due giocatori, uno per posto in campo. Al posto di un Pokémon entra solo un altro dello stesso padrone
+    const inizio = battle.start, puo = battle.canSwitch, aCaso = battle.getRandomSwitchable, esausti = battle.checkFainted, trascina = battle.actions.dragIn, riserve = chi => battle.p1.pokemon.filter(p => p.padrone === chi && !p.fainted && !p.isActive);
+    let solo = null, tutti = false;
+    battle.start = function () { this.p1.pokemon.forEach((p, i) => { p.padrone = padroni[i]; }); return inizio.call(this); };
+    battle.canSwitch = function (side) {
+      const n = puo.call(this, side); if (side !== this.p1 || !n || tutti) return n;
+      const escono = side.active.filter(p => p?.switchFlag), fermi = escono.filter(p => !riserve(p.padrone).length); fermi.forEach(p => { p.switchFlag = false; });      // chi non ha più riserve resta fuori, anche se l'amico ne ha
+      if (escono.length) return escono.length > fermi.length ? n : 0;
+      return this.activeMove && this.activePokemon?.side === side ? riserve(this.activePokemon.padrone).length : n;
+    };
+    battle.checkFainted = function () { tutti = true; esausti.call(this); tutti = false; };
+    battle.actions.dragIn = function (side, posto) { solo = side === battle.p1 ? side.active[posto].padrone : null; const x = trascina.call(this, side, posto); solo = null; return x; };
+    battle.getRandomSwitchable = function (side) { if (solo === null) return aCaso.call(this, side); const l = riserve(solo); return l.length ? this.sample(l) : null; };
   }
   if (R.metro) {      // PP infiniti, e niente effetti che vietano di usare Metronomo: nessuno resta costretto a Scontro
     const inizio = battle.start;
@@ -356,33 +374,51 @@ export function creaLotta(R = {}, seme) {      // con lo stesso seme e le stesse
   }
   return battle;
 }
-async function lottaDraft({ regole, squadre, nomi, ritr, sotto, sfondo, rete, valido, ripresa, salva, conti, brano = 'rivale' }) {
-  const battle = creaLotta(regole, ripresa?.seme);
+/** Le due scelte della cooperativa in una sola: per ogni posto in campo vale quella del suo padrone. */
+function unisci(battle, scelte) {
+  const side = battle.p1, parti = scelte.map(v => String(v).slice(0, 80).split(', ')), forza = side.activeRequest.forceSwitch, usati = new Set();
+  return side.active.map((p, k) => {
+    let v = parti[p.padrone][k] || 'pass'; const entra = /^switch (\d+)$/.exec(v);
+    if (forza ? !forza[k] : p.fainted || p.volatiles.commanding) return 'pass';
+    if (entra ? side.pokemon[entra[1] - 1]?.padrone !== p.padrone : forza || !/^move \d/.test(v)) v = forza ? 'switch ' + (side.pokemon.findIndex(x => x.padrone === p.padrone && !x.fainted && !x.isActive) + 1) : 'move 1';
+    const pot = / (mega|zmove|dynamax|terastallize)$/.exec(v)?.[1]; if (pot && usati.has(pot)) return null; usati.add(pot); return v;
+  });
+}
+/** Cooperativa: chiede la mossa a tutti e due nello stesso momento. Se vogliono lo stesso potenziamento lo tiene chi ospita, e l'altro sceglie di nuovo. */
+async function sceltaInsieme(battle, campo, rete, nomi, nemico, errore) {
+  const req = battle.p1.activeRequest, mio = miei(battle.p1), mie = g => battle.p1.pokemon.map(p => p.padrone === g), chiediSua = errore => rete.domanda({ t: 'chiedi', req, nemico, mio, mie: mie(1), errore });
+  let fatta = false; const resa = p => p.then(v => v === 'resa' ? v : new Promise(() => {}));
+  const mia = campo.chiedi(req, nemico, mio, mie(0)).then(v => { if (v !== 'resa' && !fatta && !battle.ended) campo.attesa(`In attesa di ${esc(nomi[1])}…`); return v; }), sua = chiediSua(errore).then(v => { fatta = true; return v; });
+  const insieme = async () => { const a = await mia; let b = await sua, v = unisci(battle, [a, b]); for (let i = 0; v.includes(null) && i < 9; i++) { campo.attesa(`Avete scelto lo stesso potenziamento: ${esc(nomi[1])} sceglie di nuovo…`); b = await chiediSua(`${nomi[0]} usa già quel potenziamento: scegli un'altra mossa`); if (b === 'resa') return b; v = unisci(battle, [a, b]); } return v.join(', '); };
+  return Promise.race([resa(mia), resa(sua), insieme()]);
+}
+async function lottaDraft({ regole, squadre, nomi, ritr, sotto, sfondo, rete, valido, ripresa, salva, conti, padroni, amici, brano = 'rivale' }) {
+  const battle = creaLotta(regole, ripresa?.seme, padroni);
   if (ripresa) { ripresa.seme ??= battle.prngSeed; salva(); }
   battle.setPlayer('p1', { name: 'G1', team: squadre[0] });
   battle.setPlayer('p2', { name: 'G2', team: squadre[1] });
-  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, sfondo, resa: true, intro: `${esc(nomi[g])} ti sfida!`, musica: brano });
-  rete?.invia({ t: 'lotta', info: info(0) });
-  const campo = campoAttivo = apriLotta({ ...info(1), reagisci: rete && (n => rete.avvisa({ t: 'reazione', n })) });
+  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, sfondo, resa: true, intro: `${esc(nomi[g])} ${padroni ? 'vi' : 'ti'} sfida!`, musica: brano });
+  rete?.invia({ t: 'lotta', info: padroni ? { ...info(1), amico: amici[0] } : info(0) });
+  const campo = campoAttivo = apriLotta({ ...info(1), amico: amici?.[1], reagisci: rete && (n => rete.avvisa({ t: 'reazione', n })) });
   // si suggerisce l'efficacia solo dai tipi visibili: abilità e strumenti dell'avversario restano nascosti
   const visto = s => visti(s, true);
-  await conduci(battle, campo, rete ? async i => String(await rete.domanda({ t: 'chiedi', req: battle.p2.activeRequest, nemico: visto(battle.p1), mio: miei(battle.p2), errore: i > 0 })).slice(0, 80) : async () => sceltaBotLotta(battle),
-    { nemico: () => visto(battle.p2), dopo: rete ? da => rete.invia({ t: 'righe', righe: righeDa(battle.log, da, 'p2') }) : undefined, annullata: () => !valido(), registro: ripresa?.scelte, salva });
+  await conduci(battle, campo, rete && !padroni ? async i => String(await rete.domanda({ t: 'chiedi', req: battle.p2.activeRequest, nemico: visto(battle.p1), mio: miei(battle.p2), errore: i > 0 })).slice(0, 80) : async () => sceltaBotLotta(battle),
+    { nemico: () => visto(battle.p2), dopo: rete ? da => rete.invia({ t: 'righe', righe: righeDa(battle.log, da, padroni ? 'p1' : 'p2') }) : undefined, scelgo: padroni && (errore => sceltaInsieme(battle, campo, rete, amici, visto(battle.p2), errore)), annullata: () => !valido(), registro: ripresa?.scelte, salva });
   if (!valido()) return null;
   const esito = battle.winner === 'G1' ? 0 : battle.winner === 'G2' ? 1 : null;
   if (conti) bilancio(battle.log).forEach((l, i) => { for (const [n, x] of Object.entries(l)) { const c = conti[i][n] ||= { ko: 0, danni: 0 }; c.ko += x.ko; c.danni += x.danni; } });
   rete?.invia({ t: 'finelotta', esito });
-  await fineLotta(campo, esito === null ? null : esito === 0);
+  await fineLotta(campo, esito === null ? null : esito === 0, !!padroni);
   return esito;
 }
-async function fineLotta(campo, vinta) {
-  campo.scrivi(`<b>${vinta === null ? 'Pareggio: la lotta si ripete.' : vinta ? 'Hai vinto la lotta!' : 'Hai perso la lotta.'}</b>`);
+async function fineLotta(campo, vinta, insieme) {
+  campo.scrivi(`<b>${vinta === null ? 'Pareggio: la lotta si ripete.' : `${insieme ? 'Avete' : 'Hai'} ${vinta ? 'vinto' : 'perso'} la lotta${vinta ? '!' : '.'}`}</b>`);
   $('#comandi').innerHTML = '<button class="pri" id="avanti">Avanti</button>';
   await clic('#avanti'); campo.chiudi(); campoAttivo = null;
 }
 
 // ---------- menu ----------
-const REGOLE = [['doppio', 'Lotte in doppio', 'Due Pokémon per parte in campo insieme. Escono anche mosse e abilità che aiutano il compagno.'], ['abil', 'Abilità naturali', 'Scegli tra quelle del Pokémon, nascosta compresa, invece di pescarle a caso.'], ['leg', 'Un leggendario garantito', 'Una delle 6 scelte propone solo leggendari.'], ['forti', 'Leggendari più forti', 'Una scelta propone solo leggendari come Mewtwo, Rayquaza e Koraidon.'], ['mega', 'Megaevoluzione', 'Una scelta propone solo specie che megaevolvono, con la loro pietra tra gli strumenti.'],
+const REGOLE = [['doppio', 'Lotte in doppio', 'Due Pokémon per parte in campo insieme. Escono anche mosse e abilità che aiutano il compagno.'], ['abil', 'Abilità naturali', 'Scegli tra quelle del Pokémon, nascosta compresa, invece di pescarle a caso.'], ['leg', 'Un leggendario garantito', 'Una scelta propone solo leggendari.'], ['forti', 'Leggendari più forti', 'Una scelta propone solo leggendari come Mewtwo, Rayquaza e Koraidon.'], ['mega', 'Megaevoluzione', 'Una scelta propone solo specie che megaevolvono, con la loro pietra tra gli strumenti.'],
   ['z', 'Mosse Z', 'Ogni Pokémon trova tra gli strumenti un Cristallo Z adatto a una sua mossa.'], ['dyn', 'Dynamax', 'Una volta per lotta, per tre turni: PS doppi e mosse Dynamax.'], ['tera', 'Teracristal', 'Una volta per lotta. Il teratipo di ogni Pokémon si sceglie tra tre a caso.']];
 const opzioni = () => `<fieldset class="opzioni"><legend>Regole opzionali <small>valgono per tutti e due i giocatori</small></legend>${REGOLE.map(([id, n, d]) => `<label class="opzione"><span><b>${n}</b><small>${d}</small></span><input type="checkbox" role="switch" data-reg="${id}" ${meta.regole[id] ? 'checked' : ''}></label>`).join('')}</fieldset>`;
 const ascoltaOpzioni = () => app.querySelectorAll('[data-reg]').forEach(e => e.addEventListener('change', () => { meta.regole[e.dataset.reg] = e.checked; salvaMeta(); }));
@@ -401,11 +437,12 @@ export function homeDraft() {
   const P = leggi();
   const dove = P && (P.k < totale(P) ? 'draft da finire' : P.modo === 'scalata' ? `avversario ${P.vinte + 1} di ${AVVERSARI.length}` : `${P.vittorie[0]} a ${P.vittorie[1]} contro ${P.nomi[1]}`);
   app.innerHTML = `${testata('Draft', 'Squadre mai viste, costruite un pezzo alla volta', `<div class="eroi">${copertina('draft').map(x => `<img src="${spriteCopertina(x)}" alt="">`).join('')}</div><button id="modi" class="ind">Modalità</button>`)}
-    ${P ? `<div class="ripresa"><span class="chi"><b>Partita in corso</b><small>${P.modo === 'scalata' ? 'Scalata draft' : 'Contro il computer'}, ${esc(dove)}</small></span><button class="pri" id="cont">Continua</button><button id="butta">Abbandona</button></div>` : ''}
+    ${P ? `<div class="ripresa"><span class="chi"><b>Partita in corso</b><small>${P.modo === 'scalata' ? 'Scalata draft' : P.regole?.metro ? 'Battaglia Metronomo' : 'Contro il computer'}, ${esc(dove)}</small></span><button class="pri" id="cont">Continua</button><button id="butta">Abbandona</button></div>` : ''}
     <div class="due">
       <section><h2>Nuova partita</h2><div class="sfide">
         <button id="g-bot">${ritratto('acetrainer')}<span class="chi"><b>Contro il computer</b><small>Al meglio di 3 lotte. Vinte ${meta.vinte}, perse ${meta.perse}.</small></span></button>
         <button id="g-scalata">${ritratto('acetrainerf')}<span class="chi"><b>Scalata draft</b><small>${AVVERSARI.length} avversari sempre più forti e ${VITE} vite. Dopo ogni vittoria cambi un pezzo. Record: ${meta.record}.</small></span></button>
+        <button id="g-metro">${ritratto('psychic')}<span class="chi"><b>Battaglia Metronomo</b><small>Niente draft: 6 Pokémon a caso che usano solo Metronomo, in doppio contro il computer. Vinte ${meta.metroV}, perse ${meta.metroP}.</small></span></button>
       </div>
       <p class="mu">A ogni scelta escono tre proposte a caso e ne tieni una: prima 6 Pokémon, poi per ognuno abilità, 4 mosse, EV e IV, natura e strumento. Qualsiasi Pokémon può avere qualsiasi mossa, mentre gli strumenti proposti sono solo quelli che gli servono. La squadra avversaria resta segreta: la scopri in lotta. Per giocarla con un amico vai su Online. Si lotta al livello ${LIVELLO}.</p></section>
       <section>${opzioni()}</section>
@@ -415,19 +452,21 @@ export function homeDraft() {
   $('#cont')?.addEventListener('click', () => gioca(P));
   $('#butta')?.addEventListener('click', () => { if (confirm('Abbandonare la partita in corso?')) { cancella(); homeDraft(); } });
   const nuova = f => () => { if (!P || confirm('La partita in corso andrà persa. Ne inizi una nuova?')) gioca(f()); };
-  const base = modo => ({ modo, regole: { ...meta.regole }, conTera: !!meta.regole.tera, k: 0, offerta: null });
-  $('#g-bot').addEventListener('click', nuova(() => ({ ...base('bot'), serie: 3, bravura: .8, squadre: [[], []], nomi: ['Tu', pesca(NOMI_ALLEN)], ritr: [null, pesca(CLASSI)], vittorie: [0, 0], sfondo: pesca(SFONDI) })));
-  $('#g-scalata').addEventListener('click', nuova(() => ({ ...base('scalata'), squadre: [[]], nomi: ['Tu'], vinte: 0, vite: VITE })));
+  $('#g-bot').addEventListener('click', nuova(() => contro(meta.regole))); $('#g-metro').addEventListener('click', nuova(() => contro({ metro: true })));
+  $('#g-scalata').addEventListener('click', nuova(() => ({ modo: 'scalata', regole: { ...meta.regole }, conTera: !!meta.regole.tera, k: 0, offerta: null, squadre: [[]], nomi: ['Tu'], vinte: 0, vite: VITE })));
 }
+/** Una sfida nuova contro il computer. */
+const contro = R => ({ modo: 'bot', regole: { ...R }, conTera: !!R.tera, k: 0, offerta: null, serie: 3, bravura: .8, squadre: [[], []], nomi: ['Tu', pesca(NOMI_ALLEN)], ritr: [null, pesca(CLASSI)], vittorie: [0, 0], sfondo: pesca(SFONDI) });
 async function gioca(P) {
   lascia(); const s = sessione, valido = () => s === sessione;
-  await faiDraft(P);
+  if (!P.regole?.metro) await faiDraft(P);
+  else if (!P.squadre[0].length) { P.squadre = await squadreMetronomo(); if (!valido()) return; P.k = totale(P); salva(P); }
   if (P.modo === 'bot') await serie(P, null, valido); else await scalata(P, valido);
 }
 
 // ---------- serie di lotte (computer o amico) ----------
 /** Quello che si manda all'amico online dopo la draft: niente squadra di chi ospita, niente seme e scelte della lotta. */
-const perOspite = P => ({ regole: P.regole, serie: P.serie, nomi: P.nomi, vittorie: P.vittorie, squadre: [[], P.squadre[1]] });
+const perOspite = P => P.coop ? { coop: true, quanti: P.quanti, regole: P.regole, nomi: P.nomi, vittorie: P.vittorie, squadre: P.squadre, vinte: P.vinte, vite: P.vite } : ({ regole: P.regole, serie: P.serie, nomi: P.nomi, vittorie: P.vittorie, squadre: [[], P.squadre[1]] });
 async function serie(P, rete, valido) {
   const servono = Math.ceil(P.serie / 2), punteggio = () => P.serie === 1 ? 'Lotta unica' : `Al meglio di ${P.serie}: ${P.vittorie[0]} a ${P.vittorie[1]}`;
   while (Math.max(...P.vittorie) < servono) {
@@ -451,11 +490,11 @@ async function serie(P, rete, valido) {
   }
   const vinta = P.vittorie[0] > P.vittorie[1];
   if (rete) { P.id = P.codice + Date.now().toString(36); rete.invia({ t: 'fine', P: { ...perOspite(P), squadre: P.squadre, conti: P.conti, id: P.id } }); ricordaSfida(P, 0); cancella(OSPITO); indirizzo(''); }      // sfida finita: le squadre si scoprono
-  else { meta[vinta ? 'vinte' : 'perse']++; salvaMeta(); cancella(); }
+  else { meta[P.regole?.metro ? vinta ? 'metroV' : 'metroP' : vinta ? 'vinte' : 'perse']++; salvaMeta(); cancella(); }
   finePartita(P, 0, !!rete);
 }
 /** Una squadra a sfida finita, con quanto ha fatto ogni Pokémon. */
-const conto = (P, l, m) => P.conti?.[l]?.[aSet(m).name];
+const conto = (P, l, m) => P.conti?.[P.coop ? 0 : l]?.[aSet(m).name];
 function resoconto(P, l) {
   return `<div class="scelte">${P.squadre[l].map(m => { const c = conto(P, l, m); return scheda(m, P.conti ? `<div class="conto">${c ? `<b>${+c.ko} KO</b><span>${Math.round(c.danni)}% di danni</span>` : '<span>Mai in campo</span>'}</div>` : ''); }).join('')}</div>`;
 }
@@ -465,33 +504,33 @@ function migliore(P, io) {
   return c ? `<div class="ripresa migliore">${iconaPoke(m.specie)}<span class="chi"><b>Migliore: ${esc(Dex.species.get(m.specie).name)} ${l === io ? '(tuo)' : `(di ${esc(P.nomi[l])})`}</b><small>${+c.ko} KO e ${Math.round(c.danni)}% di danni. 100% equivale a tutti i PS di un Pokémon.</small></span></div>` : '';
 }
 function finePartita(P, io, online) {
-  const vinta = P.vittorie[io] > P.vittorie[1 - io];
-  app.innerHTML = `${testata(vinta ? 'Hai vinto la sfida!' : `Vince ${esc(P.nomi[1 - io])}`, `${P.vittorie[io]} a ${P.vittorie[1 - io]}`)}
+  const vinta = P.vittorie[io] > P.vittorie[1 - io], n = COOP.avversari.length;
+  app.innerHTML = `${P.coop ? testata(P.vinte >= n ? 'Cooperativa completata!' : 'Cooperativa finita', `Avversari battuti insieme: ${+P.vinte} di ${n}`) : testata(vinta ? 'Hai vinto la sfida!' : `Vince ${esc(P.nomi[1 - io])}`, `${P.vittorie[io]} a ${P.vittorie[1 - io]}`)}
     ${migliore(P, io)}<h2>La tua squadra</h2>${resoconto(P, io)}
     ${P.squadre[1 - io].length ? `<h2>La squadra di ${esc(P.nomi[1 - io])}</h2>${resoconto(P, 1 - io)}` : ''}
-    <div class="piede">${online && io === 0 ? `<button class="pri" id="ancora">${P.regole?.metro ? 'Rivincita con nuove squadre' : 'Nuova draft con lo stesso amico'}</button>` : ''}<button id="ok" class="${online && io === 0 ? '' : 'pri'}">Torna al menu</button></div>
-    ${online && io === 1 ? `<p class="mu">Se resti qui, ${esc(P.nomi[0])} può iniziare un'altra sfida.</p>` : ''}`;
-  $('#ok').addEventListener('click', () => online ? homeOnline() : homeDraft()); scrollTo(0, 0);
+    <div class="piede">${online && io === 0 ? `<button class="pri" id="ancora">${P.coop ? 'Riprovate con nuove squadre' : P.regole?.metro ? 'Rivincita con nuove squadre' : 'Nuova draft con lo stesso amico'}</button>` : online ? '' : `<button class="pri" id="altra">${P.regole?.metro ? 'Rivincita con nuove squadre' : 'Nuova draft'}</button>`}<button id="ok" class="${online && io === 1 ? 'pri' : ''}">Torna al menu</button></div>
+    ${online && io === 1 ? `<p class="mu">Se resti qui, ${esc(P.nomi[0])} può iniziare un'altra partita.</p>` : ''}`;
+  $('#ok').addEventListener('click', () => online ? homeOnline() : homeDraft()); $('#altra')?.addEventListener('click', () => gioca(contro(P.regole))); scrollTo(0, 0);
 }
 
 // ---------- storico delle sfide con gli amici ----------
 const STORICO = 'draft-storico';
 function ricordaSfida(P, io) {
   const l = leggi(STORICO) || [], id = P.id || P.nomi.join() + P.vittorie.join(); if (l.some(x => x.id === id)) return;      // chi rientra riceve di nuovo la fine
-  l.unshift({ id, quando: Date.now(), metro: !!P.regole?.metro, altro: P.nomi[1 - io], io: P.vittorie[io], suo: P.vittorie[1 - io], mia: P.squadre[io].map(m => m.specie), sua: P.squadre[1 - io].map(m => m.specie) });
+  l.unshift({ id, quando: Date.now(), ...(P.coop ? { coop: true } : {}), metro: !!P.regole?.metro, altro: P.nomi[1 - io], io: P.coop ? P.vinte : P.vittorie[io], suo: P.coop ? 0 : P.vittorie[1 - io], mia: P.squadre[io].map(m => m.specie), sua: P.squadre[1 - io].map(m => m.specie) });
   localStorage.setItem(STORICO, JSON.stringify(l.slice(0, 200)));
 }
 function storico() {
   const l = leggi(STORICO) || []; if (!l.length) return '';
   const amici = new Map(); for (const x of l) { const k = x.altro.toLowerCase(); if (!amici.has(k)) amici.set(k, []); amici.get(k).push(x); }
   const fila = s => `<span class="fila">${s.map(x => iconaPoke(x)).join('')}</span>`;
-  return `<h2>Le vostre sfide</h2><div class="elenco storico">${[...amici.values()].map(v => { const si = v.filter(x => x.io > x.suo).length; return `<details><summary><b>${esc(v[0].altro)}</b><span>${si} ${si === 1 ? 'vinta' : 'vinte'}, ${v.length - si} ${v.length - si === 1 ? 'persa' : 'perse'}</span></summary>${v.slice(0, 20).map(x => `<div class="incontro"><b class="${x.io > x.suo ? 'si' : 'no'}">${x.io > x.suo ? 'Vinta' : 'Persa'} ${+x.io} a ${+x.suo}</b><small>${new Date(x.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}, ${x.metro ? 'Metronomo' : 'draft'}</small>${fila(x.mia)}${fila(x.sua)}</div>`).join('')}</details>`; }).join('')}</div>`;
+  return `<h2>Le vostre sfide</h2><div class="elenco storico">${[...amici.values()].map(v => { const sfide = v.filter(x => !x.coop), si = sfide.filter(x => x.io > x.suo).length, no = sfide.length - si, co = v.filter(x => x.coop); return `<details><summary><b>${esc(v[0].altro)}</b><span>${[sfide.length && `${si} ${si === 1 ? 'vinta' : 'vinte'}, ${no} ${no === 1 ? 'persa' : 'perse'}`, co.length && `insieme fino a ${Math.max(...co.map(x => +x.io))} su ${COOP.avversari.length}`].filter(Boolean).join(', ')}</span></summary>${v.slice(0, 20).map(x => `<div class="incontro">${x.coop ? `<b>Insieme: ${+x.io} su ${COOP.avversari.length}</b>` : `<b class="${x.io > x.suo ? 'si' : 'no'}">${x.io > x.suo ? 'Vinta' : 'Persa'} ${+x.io} a ${+x.suo}</b>`}<small>${new Date(x.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}, ${x.coop ? 'cooperativa' : x.metro ? 'Metronomo' : 'draft'}</small>${fila(x.mia)}${fila(x.sua)}</div>`).join('')}</details>`; }).join('')}</div>`;
 }
 
 // ---------- scalata draft ----------
 async function scalata(P, valido) {
   while (valido()) {
-    if (P.ritocco) { await ritocca(P); if (!valido()) return; }
+    if (P.ritocco) { const sq = P.squadre[0]; await ritocca(P.ritocco, sq, P, [sq], d => mostraRitocco(sq, d), () => salva(P)); if (!valido()) return; P.ritocco = null; salva(P); }
     if (P.vinte >= AVVERSARI.length || P.vite <= 0) break;
     const [quanti, bravura] = AVVERSARI[P.vinte], ultimo = P.vinte === AVVERSARI.length - 1;
     P.avv ??= { nome: ultimo ? 'Aurora' : pesca(NOMI_ALLEN), ritr: ultimo ? 'acetrainerf' : pesca(CLASSI), sfondo: ultimo ? 'skypillar' : SFONDI[P.vinte % 8], squadra: squadraBot(quanti, bravura, P.squadre[0], P.regole) };
@@ -500,7 +539,7 @@ async function scalata(P, valido) {
     const capo = await scegliCapo(P, 0, stato);
     const e = await lottaDraft({ regole: P.regole, squadre: [inOrdine(P.squadre[0], capo), P.avv.squadra.map(aSet)], nomi: ['Tu', P.avv.nome], ritr: [null, P.avv.ritr], sotto: stato, sfondo: P.avv.sfondo, valido, brano: ultimo ? 'campione' : P.vinte >= 6 ? 'rivale' : 'allenatore' });
     if (!valido()) return;
-    if (e === 0) { P.vinte++; P.avv = null; meta.record = Math.max(meta.record, P.vinte); salvaMeta(); if (P.vinte < AVVERSARI.length) P.ritocco = { carte: carteRitocco(P) }; }
+    if (e === 0) { P.vinte++; P.avv = null; meta.record = Math.max(meta.record, P.vinte); salvaMeta(); if (P.vinte < AVVERSARI.length) P.ritocco = { carte: carteRitocco(P, P.squadre[0]) }; }
     else if (e === 1) P.vite--;
     salva(P);
   }
@@ -511,37 +550,72 @@ async function scalata(P, valido) {
     <div class="scelte">${P.squadre[0].map(m => scheda(m)).join('')}</div><div class="piede"><button class="pri grande" id="ok">Torna al menu</button></div>`;
   $('#ok').addEventListener('click', homeDraft);
 }
-const carteRitocco = P => mischia(fasi(P).map(f => f.id)).map(fase => {
-  let quali = [...Array(IN_SQUADRA).keys()];
-  if (fase === 'tera') quali = quali.filter(i => !Dex.species.get(P.squadre[0][i].specie).forceTeraType);
-  if (fase === 'abilita' && P.regole.abil) quali = quali.filter(i => naturali(P.squadre[0][i].specie).length > 1);
+const carteRitocco = (P, sq) => mischia(fasi(P).map(f => f.id)).map(fase => {
+  let quali = [...sq.keys()];
+  if (fase === 'tera') quali = quali.filter(i => !Dex.species.get(sq[i].specie).forceTeraType);
+  if (fase === 'abilita' && P.regole.abil) quali = quali.filter(i => naturali(sq[i].specie).length > 1);
   return { fase, i: pesca(quali), j: fase === 'mosse' ? rnd(4) : undefined };
 }).filter(c => c.i !== undefined).slice(0, 3);
 const ICONA_FASE = { pokemon: () => png('poke-ball'), abilita: () => png('rare-candy'), mosse: () => png('tm-normal'), ev: () => png('potion'), natura: () => png('leaf-stone'), strumento: () => daFoglio(714), tera: () => '<img class="ico" src="img/sprites/types/TeraStellar.png" alt="">' };
-async function ritocca(P) {
-  const R = P.ritocco, sq = P.squadre[0], nomeF = id => FASI.find(f => f.id === id).nome;
-  const chiudi = () => { P.ritocco = null; salva(P); };
+/** Dopo una vittoria si ripesca un pezzo della squadra. R = { carte, scelta, offerta } resta salvato; chiedi(domanda) la pone a chi deve scegliere, qui o in rete. */
+async function ritocca(R, sq, P, tutte, chiedi, salvaTutto) {
   if (R.scelta === undefined) {
-    app.innerHTML = `${testata('Cambia un pezzo', 'Scegli che cosa ripescare', '<button id="esci" class="ind">Menu</button>')}
-      <div class="scelte">${R.carte.map((c, i) => `<div class="card click premio" data-r="${i}" ${TOCCO}><span class="figura">${ICONA_FASE[c.fase]()}</span><span class="chi"><b class="nome">${nomeF(c.fase)}</b><span class="mu">${c.fase === 'pokemon' ? 'Sostituisce' : c.fase === 'mosse' ? `Al posto di ${esc(nMossa(sq[c.i].mosse[c.j]))}, per` : 'Per'} ${esc(Dex.species.get(sq[c.i].specie).name)}</span></span>${iconaPoke(sq[c.i].specie)}</div>`).join('')}</div>
+    const v = await chiedi({ carte: R.carte }); if (!intero(v, R.carte.length)) return;
+    const c = R.carte[R.scelta = v]; R.offerta = creaOfferta(c.fase, sq, c.i, tutte, P.regole, gruppo(sq[c.i].specie) || 'comune'); salvaTutto();
+  }
+  const c = R.carte[R.scelta], v = await chiedi({ c, offerta: R.offerta }); if (!intero(v, R.offerta.length)) return;
+  applica(c.fase, sq, c.i, R.offerta, v, c.j);
+  if (c.fase !== 'pokemon' || !P.regole.abil) return;
+  const l = naturali(sq[c.i].specie); sq[c.i].abil = l[0]; ripara(sq[c.i], sq);      // il nuovo Pokémon ha altre abilità naturali
+  if (l.length > 1) { R.carte = [{ fase: 'abilita', i: c.i }]; R.scelta = 0; R.offerta = l; salvaTutto(); return ritocca(R, sq, P, tutte, chiedi, salvaTutto); }
+}
+/** La schermata di una domanda di ritocca. Risolve con la scelta, o con null se si tiene tutto com'è. */
+async function mostraRitocco(sq, { carte, c, offerta }) {
+  const nomeF = id => FASI.find(f => f.id === id).nome, esci = '<button id="esci" class="ind">Menu</button>';
+  if (carte) {
+    app.innerHTML = `${testata('Cambia un pezzo', 'Scegli che cosa ripescare', esci)}
+      <div class="scelte">${carte.map((c, i) => `<div class="card click premio" data-r="${i}" ${TOCCO}><span class="figura">${ICONA_FASE[c.fase]()}</span><span class="chi"><b class="nome">${nomeF(c.fase)}</b><span class="mu">${c.fase === 'pokemon' ? 'Sostituisce' : c.fase === 'mosse' ? `Al posto di ${esc(nMossa(sq[c.i].mosse[c.j]))}, per` : 'Per'} ${esc(Dex.species.get(sq[c.i].specie).name)}</span></span>${iconaPoke(sq[c.i].specie)}</div>`).join('')}</div>
       <div class="piede"><button id="salta">Tieni la squadra com'è</button></div>`;
-    $('#esci').addEventListener('click', esciDraft);
-    const e = await clic('[data-r]', '#salta');
-    if (e.id === 'salta') return chiudi();
-    R.scelta = +e.dataset.r; const c = R.carte[R.scelta];
-    R.offerta = creaOfferta(c.fase, sq, c.i, [sq], P.regole, gruppo(sq[c.i].specie) || 'comune'); salva(P);
+    $('#esci').addEventListener('click', esciDraft); scrollTo(0, 0);
+    const e = await clic('[data-r]', '#salta'); return e.id === 'salta' ? null : +e.dataset.r;
   }
-  const c = R.carte[R.scelta];
-  app.innerHTML = testata(FASI.find(f => f.id === c.fase).titolo, `Per ${esc(Dex.species.get(sq[c.i].specie).name)}`, '<button id="esci" class="ind">Menu</button>');
-  $('#esci').addEventListener('click', esciDraft);
-  const p = mostraOfferta({ fase: c.fase, offerta: R.offerta, m: sq[c.i], dopo: '<div class="piede"><button id="tieni">Tieni quello che hai</button></div>' });
-  const v = await Promise.race([p, clic('#tieni').then(() => null)]);
-  if (v !== null) applica(c.fase, sq, c.i, R.offerta, v, c.j);
-  if (v !== null && c.fase === 'pokemon' && P.regole.abil) {      // il nuovo Pokémon ha altre abilità naturali
-    const l = naturali(sq[c.i].specie); sq[c.i].abil = l[0]; ripara(sq[c.i], sq);
-    if (l.length > 1) { R.carte = [{ fase: 'abilita', i: c.i }]; R.scelta = 0; R.offerta = l; salva(P); return ritocca(P); }
+  app.innerHTML = testata(FASI.find(f => f.id === c.fase).titolo, `Per ${esc(Dex.species.get(sq[c.i].specie).name)}`, esci);
+  $('#esci').addEventListener('click', esciDraft); scrollTo(0, 0);
+  const p = mostraOfferta({ fase: c.fase, offerta, m: sq[c.i], dopo: '<div class="piede"><button id="tieni">Tieni quello che hai</button></div>' });
+  return Promise.race([p, clic('#tieni').then(() => null)]);
+}
+
+// ---------- cooperativa: due amici dalla stessa parte ----------
+const statoCoop = P => `Avversario ${P.vinte + 1} di ${COOP.avversari.length}, ${P.vite === 1 ? 'ultima vita' : P.vite + ' vite'}`;
+const aspetta = nome => { app.innerHTML = `${testata('Quasi pronti', '', '<button id="esci" class="ind">Menu</button>')}<p>In attesa di ${esc(nome)}…</p>`; $('#esci').addEventListener('click', esciDraft); };
+/** Conduce la cooperativa dal lato di chi ospita, fino all'ultimo avversario o all'ultima vita. */
+async function cooperativa(P, rete, valido) {
+  const l = COOP.avversari;
+  while (P.vinte < l.length && P.vite > 0) {
+    if (P.ritocchi) {      // ognuno ripesca un pezzo della sua squadra, nello stesso momento
+      await Promise.all(P.ritocchi.map(async (R, g) => {
+        if (R) { await ritocca(R, P.squadre[g], P, P.squadre, d => g ? rete.domanda({ t: 'ritocco', sq: P.squadre[1], d }) : mostraRitocco(P.squadre[0], d), () => { if (valido()) salva(P); }); if (!valido()) return; P.ritocchi[g] = null; salva(P); }
+        if (!g && P.ritocchi[1]) aspetta(P.nomi[1]);
+      }));
+      if (!valido()) return; P.ritocchi = null; salva(P);
+    }
+    const [quanti, bravura] = l[P.vinte], ultimo = P.vinte === l.length - 1;
+    P.avv ??= { nome: ultimo ? 'Aurora' : pesca(NOMI_ALLEN), ritr: ultimo ? 'acetrainerf' : pesca(CLASSI), sfondo: ultimo ? 'skypillar' : SFONDI[P.vinte % 8], squadra: squadraBot(quanti, bravura, P.squadre.flat(), P.regole) };
+    salva(P);
+    if (!P.lotta) {
+      const sua = rete.domanda({ t: 'capo', P: perOspite(P) }), mio = (await scegliCapo(P, 0, statoCoop(P)))[0]; if (!valido()) return;
+      aspetta(P.nomi[1]); const c = await sua; if (!valido()) return;
+      P.lotta = { capi: [mio, intero(c?.[0], P.quanti) ? c[0] : 0], scelte: [] };
+    }
+    const [a, b] = P.squadre.map((q, g) => inOrdine(q, [P.lotta.capi[g]])), padroni = [0, 1, ...a.slice(1).map(() => 0), ...b.slice(1).map(() => 1)]; P.conti ??= [{}, {}];
+    const e = await lottaDraft({ regole: P.regole, squadre: [[a[0], b[0], ...a.slice(1), ...b.slice(1)], P.avv.squadra.map(aSet)], padroni, amici: P.nomi, nomi: ['Voi', P.avv.nome], ritr: [null, P.avv.ritr], sotto: statoCoop(P), sfondo: P.avv.sfondo, rete, valido, conti: P.conti, ripresa: P.lotta, salva: () => { if (valido()) salva(P); }, brano: ultimo ? 'campione' : P.vinte >= 5 ? 'rivale' : 'allenatore' });
+    if (!valido()) return;
+    P.lotta = null;
+    if (e === 0) { P.vinte++; P.avv = null; if (P.vinte < l.length) P.ritocchi = P.squadre.map(q => ({ carte: carteRitocco(P, q) })); } else if (e === 1) P.vite--;
+    salva(P);
   }
-  chiudi();
+  P.id = P.codice + Date.now().toString(36); rete.invia({ t: 'fine', P: { ...perOspite(P), conti: P.conti, id: P.id } }); ricordaSfida(P, 0); cancella(OSPITO); indirizzo('');
+  finePartita(P, 0, true);
 }
 
 // ---------- amico online: chi crea la stanza conduce la partita, l'altro riceve e risponde ----------
@@ -560,7 +634,7 @@ function indirizzo(codice) {
 const linkStanza = codice => `${location.origin}${location.pathname}?stanza=${codice}`;
 const copiaLink = codice => navigator.clipboard ? navigator.clipboard.writeText(linkStanza(codice)).then(() => toast('Link copiato'), () => prompt('Copia il link:', linkStanza(codice))) : prompt('Copia il link:', linkStanza(codice));
 /** Dal pannello di condivisione si manda il link senza lasciare la pagina, che così resta attiva. */
-const mandaLink = codice => navigator.share({ title: 'Battle Roguelite', text: `Sfidami su Battle Roguelite! Codice ${codice}`, url: linkStanza(codice) }).catch(e => { if (e.name !== 'AbortError') copiaLink(codice); });
+const mandaLink = codice => navigator.share({ title: 'Battle Roguelite', text: `Gioca con me su Battle Roguelite! Codice ${codice}`, url: linkStanza(codice) }).catch(e => { if (e.name !== 'AbortError') copiaLink(codice); });
 const condivide = () => !!navigator.share && matchMedia('(pointer:coarse)').matches;
 /** Una stanza si può ospitare da una scheda sola: chi apre il proprio link in un'altra scheda entra come amico. */
 const occupa = codice => !navigator.locks ? Promise.resolve(true) : new Promise(ok => {
@@ -568,7 +642,7 @@ const occupa = codice => !navigator.locks ? Promise.resolve(true) : new Promise(
   navigator.locks.request('stanza-' + codice, { signal: basta.signal }, () => { clearTimeout(t); if (s !== sessione) return ok(false); return new Promise(libera => { liberaStanza = libera; ok(true); }); }).catch(() => ok(false));
 });
 const online = () => [[OSPITO, leggi(OSPITO)], [OSPITE, leggi(OSPITE)]].filter(x => x[1]);
-const ripreseOnline = () => online().map(([k, x]) => `<div class="ripresa"><span class="chi"><b>Partita online${k === OSPITO ? x.nomi[1] ? ' con ' + esc(x.nomi[1]) : '' : ' con ' + esc(x.altro)}</b><small>Stanza ${esc(x.codice)}${x.regole?.metro ? ', Metronomo' : ''}${k === OSPITO ? x.nomi[1] ? `, ${x.squadre[0].length ? `${x.vittorie[0]} a ${x.vittorie[1]}` : 'draft da finire'}` : ', in attesa del tuo amico' : ''}</small></span><button class="pri" data-rientra="${esc(x.codice)}">Rientra</button><button data-lascia="${k}">Abbandona</button></div>`).join('');
+const ripreseOnline = () => online().map(([k, x]) => `<div class="ripresa"><span class="chi"><b>Partita online${k === OSPITO ? x.nomi[1] ? ' con ' + esc(x.nomi[1]) : '' : ' con ' + esc(x.altro)}</b><small>Stanza ${esc(x.codice)}${x.regole?.metro ? ', Metronomo' : x.coop ? ', cooperativa' : ''}${k === OSPITO ? x.nomi[1] ? `, ${!x.squadre[0].length ? 'draft da finire' : x.coop ? `avversario ${x.vinte + 1} di ${COOP.avversari.length}` : `${x.vittorie[0]} a ${x.vittorie[1]}`}` : ', in attesa del tuo amico' : ''}</small></span><button class="pri" data-rientra="${esc(x.codice)}">Rientra</button><button data-lascia="${k}">Abbandona</button></div>`).join('');
 function ascoltaRiprese(ridisegna) {
   app.querySelectorAll('[data-rientra]').forEach(b => b.addEventListener('click', () => rientra(b.dataset.rientra)));
   app.querySelectorAll('[data-lascia]').forEach(b => b.addEventListener('click', () => { if (confirm('Abbandonare la partita online? Non potrai più rientrare.')) { cancella(b.dataset.lascia); ridisegna(); } }));
@@ -585,11 +659,11 @@ async function rientra(codice) {
   entra(codice, g.nome); return true;
 }
 const testataOnline = (t, s, d) => testata(t, s, d, 'beach');
-const GIOCHI = [['draft', 'acetrainer', 'Draft', 'Costruite la squadra una scelta alla volta, tutti e due nello stesso momento.'], ['metro', 'psychic', 'Battaglia Metronomo', 'Ricevete 6 Pokémon a caso, di forza simile, che sanno usare solo Metronomo. Si lotta in doppio.']];
+const GIOCHI = [['draft', 'acetrainer', 'Draft', 'Costruite la squadra una scelta alla volta, tutti e due nello stesso momento.'], ['metro', 'psychic', 'Battaglia Metronomo', 'Ricevete 6 Pokémon a caso, di forza simile, che sanno usare solo Metronomo. Si lotta in doppio.'], ['coop', 'acetrainercouple', 'Cooperativa', `Voi due contro il computer: una draft da ${COOP.quanti} Pokémon a testa, poi ${COOP.avversari.length} avversari sempre più forti in doppio, con ${VITE} vite.`]];
 /** Menu delle partite con un amico. Con un codice serve solo a entrare. */
 export function homeOnline(codice = '', errore = '') {
   lascia(); indirizzo(codice);
-  app.innerHTML = `${testataOnline('Online', codice ? 'Entra nella stanza del tuo amico' : 'Sfida un amico', `<div class="eroi">${copertina('online').map(x => `<img src="${spriteCopertina(x)}" alt="">`).join('')}</div><button id="esci" class="ind">Modalità</button>`)}
+  app.innerHTML = `${testataOnline('Online', codice ? 'Entra nella stanza del tuo amico' : 'Contro un amico, o insieme a un amico', `<div class="eroi">${copertina('online').map(x => `<img src="${spriteCopertina(x)}" alt="">`).join('')}</div><button id="esci" class="ind">Modalità</button>`)}
     ${errore ? `<p class="errore">${esc(errore)}</p>` : ''}${ripreseOnline()}
     <label class="campo-t">Il tuo nome<input id="nome" maxlength="14" autocomplete="nickname" value="${esc(meta.nome)}"></label>
     ${codice ? '' : `<h2>Crea una stanza</h2><div class="sfide giochi">${GIOCHI.map(([id, r, n, d]) => `<button data-g="${id}">${ritratto(r)}<span class="chi"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
@@ -598,8 +672,8 @@ export function homeOnline(codice = '', errore = '') {
     <h2>Entra con un codice</h2>
     <div class="riga"><input id="cod" class="cod" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Codice della stanza" placeholder="CODICE" value="${esc(codice)}"><button id="entra" class="${codice ? 'pri' : ''}">Entra</button></div>
     <p class="mu">Per farvi incontrare si usa il servizio pubblico PeerJS; poi le scelte passano direttamente tra voi o, se le vostre reti non lo permettono, cifrate da un server pubblico. Se la pagina si chiude o cade la rete, si rientra con lo stesso link o codice e si riprende da dove eravate.</p>${storico()}`;
-  let n = 3, gioco = meta.gioco === 'metro' ? 'metro' : 'draft';
-  const mostraGioco = () => { app.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === gioco)); if ($('#reg-draft')) $('#reg-draft').hidden = gioco === 'metro'; };
+  let n = 3, gioco = GIOCHI.some(g => g[0] === meta.gioco) ? meta.gioco : 'draft';
+  const mostraGioco = () => { app.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === gioco)); if (!$('#reg-draft')) return; $('#reg-draft').hidden = gioco === 'metro'; $('#serie').hidden = gioco === 'coop'; $('[data-reg=doppio]').closest('label').hidden = gioco === 'coop'; };
   app.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { gioco = b.dataset.g; mostraGioco(); })); mostraGioco();
   ascoltaOpzioni(); ascoltaRiprese(() => homeOnline(codice));
   app.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; app.querySelectorAll('[data-n]').forEach(x => { x.setAttribute('aria-pressed', x === b); }); }));
@@ -618,9 +692,9 @@ export async function entraDaLink(c) { const codice = c.toUpperCase().replace(/[
 const nomeSicuro = (x, d) => (typeof x === 'string' && x.replace(/[|<>\n]/g, '').trim().slice(0, 14)) || d;
 const DIVERSE = 'Tu e il tuo amico avete due versioni diverse del gioco. Chiudetelo e riapritelo tutti e due, o ricaricate la pagina, e riprovate.';
 const BLOCCATO = 'Vi siete trovati, ma una delle due reti blocca il collegamento, anche quello di riserva. Riprovo da solo: intanto uno dei due provi a passare dal Wi-Fi ai dati mobili, o viceversa.';
-const nuovaOnline = (codice, serie, regole, nomi) => ({ modo: 'online', codice, regole, conTera: !!regole.tera, serie, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI), parti: null, lotta: null });
+const nuovaOnline = (codice, serie, regole, nomi, coop) => ({ modo: 'online', codice, ...(coop ? { coop, quanti: COOP.quanti, vinte: 0, vite: VITE, avv: null, ritocchi: null } : {}), regole, conTera: !!regole.tera, serie, nomi, squadre: [[], []], vittorie: [0, 0], ritr: [null, null], sfondo: pesca(SFONDI), parti: null, lotta: null });
 async function crea(n, nome, gioco) {
-  lascia(); const s = sessione, P = nuovaOnline(nuovoCodice(), n, gioco === 'metro' ? { metro: true } : { ...meta.regole }, [nome, null]);
+  lascia(); const s = sessione, P = nuovaOnline(nuovoCodice(), n, gioco === 'metro' ? { metro: true } : { ...meta.regole, ...(gioco === 'coop' ? { doppio: true } : {}) }, [nome, null], gioco === 'coop');
   if (await occupa(P.codice) && s === sessione) stanza(P);
 }
 /** La partita di chi ospita, nuova o ripresa. Va avanti anche mentre l'altro non c'è: quando rientra trova la domanda che lo aspetta. */
@@ -658,11 +732,11 @@ async function stanza(P) {
   while (valido()) {
     if (P.regole.metro) { if (!P.squadre[0].length) { P.squadre = await squadreMetronomo(); if (valido()) salva(P); } }
     else if (P.parti || !P.squadre[0].length) await draftInsieme(P, rete);
-    if (valido()) await serie(P, rete, valido);
+    if (valido()) await (P.coop ? cooperativa : serie)(P, rete, valido);
     if (!valido()) return;
     finita = true; await clic('#ancora');
     if (!valido()) return;
-    finita = false; P = { ...nuovaOnline(codice, P.serie, P.regole, P.nomi), chiave: P.chiave }; indirizzo(codice);
+    finita = false; P = { ...nuovaOnline(codice, P.serie, P.regole, P.nomi, P.coop), chiave: P.chiave }; indirizzo(codice);
     if (!rete.presente) manca();
   }
 }
@@ -673,22 +747,23 @@ async function entra(codice, nome) {
   $('#codice')?.addEventListener('click', () => homeOnline(codice));
   $('#esci').addEventListener('click', () => homeOnline());
   // i messaggi si eseguono in ordine; le domande al giocatore non bloccano quelli successivi. Chi rientra riceve il copione: si riparte da zero, senza animazioni
-  let coda = Promise.resolve(), campo = null, giro = 0, altro = mia?.altro || 'il tuo amico', finita = false, rete;
+  let coda = Promise.resolve(), campo = null, insieme = false, giro = 0, altro = mia?.altro || 'il tuo amico', finita = false, rete;
   const attesa = t => { app.innerHTML = `${testata('Quasi pronti', '', '<button id="esci" class="ind">Menu</button>')}<p>${t}</p>`; $('#esci').addEventListener('click', esciDraft); };
   const rispondi = id => { const g = giro; return v => { if (valido() && g === giro) rete.invia({ t: 'risposta', id, v }); }; };
   const inGioco = () => { finita = false; localStorage.setItem(OSPITE, JSON.stringify({ codice, chiave, nome, altro })); indirizzo(codice); };
   const fai = {
     draft: ({ P, altro: a, id }) => { inGioco(); mostraDraft(P, a).then(rispondi(id)); },
     altro: ({ altro: a }) => aggiornaAltro(a),
-    capo: ({ P, id }) => { inGioco(); const ok = rispondi(id); scegliCapo(P, 1, P.serie === 1 ? 'Lotta unica' : `Al meglio di ${P.serie}: ${P.vittorie[1]} a ${P.vittorie[0]}`).then(c => { ok(c); if (!campo) attesa(`In attesa di ${esc(altro)}…`); }); },
+    capo: ({ P, id }) => { inGioco(); const ok = rispondi(id); scegliCapo(P, 1, P.coop ? statoCoop(P) : P.serie === 1 ? 'Lotta unica' : `Al meglio di ${P.serie}: ${P.vittorie[1]} a ${P.vittorie[0]}`).then(c => { ok(c); if (!campo) attesa(`In attesa di ${esc(altro)}…`); }); },
     attesa: () => attesa(`In attesa di ${esc(altro)}…`),
-    lotta: ({ info }) => { campo = campoAttivo = apriLotta({ ...info, intro: `${esc(info.nome)} ti sfida!`, reagisci: n => rete.invia({ t: 'reazione', n }) }); },
+    ritocco: ({ sq, d, id }) => { inGioco(); const ok = rispondi(id); mostraRitocco(sq, d).then(v => { attesa(`In attesa di ${esc(altro)}…`); ok(v); }); },
+    lotta: ({ info }) => { insieme = !!info.amico; campo = campoAttivo = apriLotta({ ...info, intro: `${esc(info.nome)} ${insieme ? 'vi' : 'ti'} sfida!`, reagisci: n => rete.invia({ t: 'reazione', n }) }); },
     righe: ({ righe }, subito) => { campo.attesa(''); return campo.mostra(righe, subito); },
-    chiedi: ({ req, nemico, mio, errore, id }) => { if (errore) toast('Scelta non valida'); const c = campo, ok = rispondi(id); c.chiedi(req, nemico, mio).then(v => { c.attesa('In attesa dell\'avversario…'); ok(v); }); },
-    finelotta: ({ esito }) => { const c = campo; campo = null; return fineLotta(c, esito === null ? null : esito === 1).then(() => attesa('In attesa dell\'altro giocatore…')); },
+    chiedi: ({ req, nemico, mio, mie, errore, id }) => { if (errore) toast(typeof errore === 'string' ? errore : 'Scelta non valida'); const c = campo, ok = rispondi(id); c.chiedi(req, nemico, mio, mie).then(v => { c.attesa(insieme ? `In attesa di ${esc(altro)}…` : 'In attesa dell\'avversario…'); ok(v); }); },
+    finelotta: ({ esito }) => { const c = campo; campo = null; return fineLotta(c, esito === null ? null : esito === (insieme ? 0 : 1), insieme).then(() => attesa('In attesa dell\'altro giocatore…')); },
     fine: ({ P }) => { finita = true; if (P.squadre[0].length) ricordaSfida(P, 1); cancella(OSPITE); indirizzo(''); finePartita(P, 1, true); },
   };
-  const esegui = (m, subito) => { const g = giro; coda = coda.then(() => valido() && g === giro && fai[m.t]?.(m, subito)).catch(e => console.error(e)); };
+  const esegui = (m, subito) => { const g = giro; coda = coda.then(() => valido() && g === giro && fai[m.t]?.(m, subito)).catch(segnala); };
   const MOTIVI = {
     versione: DIVERSE, sostituito: 'La partita continua in un\'altra scheda o su un altro dispositivo.', piena: 'La stanza è già occupata da un altro giocatore.',
     'browser-incompatible': 'Questo browser non permette i collegamenti diretti. Prova ad aprire il link con Safari o Chrome.',
@@ -722,4 +797,4 @@ async function entra(codice, nome) {
 }
 
 // per le prove di bilanciamento
-export const prove = { creaOfferta, strumentiUtili, statistiche, squadraBot, naturali, aSet, gruppo, squadreMetronomo, sceltaBotLotta, creaLotta, SPECIE, PIETRE };
+export const prove = { creaOfferta, strumentiUtili, statistiche, squadraBot, naturali, aSet, gruppo, squadreMetronomo, sceltaBotLotta, creaLotta, unisci, inOrdine, SPECIE, PIETRE };

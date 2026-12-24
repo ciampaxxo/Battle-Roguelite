@@ -2,7 +2,7 @@
 // Se le reti bloccano la strada diretta si passa dal ponte cifrato di ponte.js.
 // Chi ospita conduce la partita e tiene la stanza aperta fino alla fine: se l'amico cade, o chiude la pagina, può rientrare con lo stesso codice.
 import { nuovoPonte, strade } from './ponte.js';
-export const VERSIONE = 4;      // cambia quando cambiano i messaggi: chi ha ancora la pagina vecchia non può giocare con chi ha la nuova
+export const VERSIONE = 5;      // cambia quando cambiano i messaggi: chi ha ancora la pagina vecchia non può giocare con chi ha la nuova
 const PREFISSO = 'battle-roguelite-draft-', LETTERE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BATTITO = 3000, SILENZIO = 25000, SOSPETTO = 8000, RIPROVA = 3000, RISPOSTA = 7000, STRADA = 25000, VIA = 4000;      // millisecondi
 export const nuovoCodice = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => LETTERE[x % 32]).join('');
@@ -48,7 +48,7 @@ function tubo(conn, messaggio, caduto) {
   return t;
 }
 
-const SCENE = ['draft', 'capo', 'lotta', 'fine', 'attesa'];      // messaggi che cambiano schermata: quelli prima non servono più a chi rientra
+const SCENE = ['draft', 'capo', 'ritocco', 'lotta', 'fine', 'attesa'];      // messaggi che cambiano schermata: quelli prima non servono più a chi rientra
 /**
  * La stanza di chi ospita. accogli(ciao): qualcuno è entrato o rientrato, restituisce i dati di benvenuto. caduta(): non c'è più.
  * stato(tipo): 'aperta', 'chiusa' (il servizio che fa incontrare i browser non risponde, si riprova da soli), 'bussa' (qualcuno si sta collegando),

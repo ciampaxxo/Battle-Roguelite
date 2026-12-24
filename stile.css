@@ -284,7 +284,7 @@ input:not([type=checkbox]){font:inherit;color:var(--tx);background:var(--pan);bo
 /* suoni, frasi, resoconto, storico, sfida del giorno, progressi */
 .alt{display:block}#audio{padding:6px 10px}
 .campo{position:relative}.detto{position:absolute;z-index:40;max-width:62%;padding:7px 12px;background:#f4f7f2;color:#14232b;font-weight:600;border-radius:14px;box-shadow:0 4px 14px #0009;animation:detto .18s ease-out}
-.detto.mio{left:10px;bottom:10px;border-bottom-left-radius:3px}.detto.suo{right:10px;top:10px;border-top-right-radius:3px}@keyframes detto{from{transform:scale(.8);opacity:0}}
+.detto.mio{left:10px;bottom:10px;border-bottom-left-radius:3px}.detto.suo{right:10px;top:10px;border-top-right-radius:3px}.detto.suo.amico{top:auto;bottom:10px;border-radius:14px 14px 3px 14px}@keyframes detto{from{transform:scale(.8);opacity:0}}
 .frasi{display:flex;gap:6px;overflow-x:auto;margin:12px -16px 0;padding:2px 16px 6px;scrollbar-width:none}.frasi button{flex:none;font-size:14px;padding:6px 12px}
 .log .frase{color:var(--ac)}
 .conto{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bordo);font-size:14px}.conto b{color:var(--ac)}.conto span{color:var(--mu)}
@@ -309,3 +309,13 @@ textarea{font:inherit;font-size:16px;width:100%;margin-top:10px;padding:10px 12p
 .turno-di{display:flex;align-items:center;gap:6px;margin:0 0 8px}
 .bersagli button{position:relative}.bersagli .chi{flex:1;min-width:0}
 @media(max-width:700px){.modi{gap:12px}.modo b{font-size:32px}.modo .tit{padding:36px 16px 12px}.modo .eroi img{max-height:84px}}
+/* reliquie, eventi, obiettivi, statistiche */
+.reliquie{display:flex;align-items:center;gap:4px;width:100%;min-height:40px;margin-bottom:8px;padding:4px 12px;background:var(--pan);flex-wrap:wrap}.reliquie span:last-child{margin-left:auto;color:var(--mu);font-size:14px}.reliquie:hover{background:var(--pan2)}
+.bivi{display:grid;gap:10px;width:100%}.bivi button{display:block;text-align:left;padding:12px 16px;border-radius:var(--r);background:var(--pan);line-height:1.3}.bivi button:hover:not(:disabled){background:var(--pan2);border-color:var(--ac)}.bivi b,.bivi small{display:block}.bivi b{font-size:18px}.bivi small{color:var(--mu);font-size:15px;margin-top:2px}
+.mnodo.vola{opacity:1}.mnodo.vola .tondo{box-shadow:0 0 0 2px #fff,0 0 0 4px #0f1b22;outline:2px dashed #fff;outline-offset:4px}
+.obiettivi{width:100%;text-align:left}.obiettivi .voce-s{padding-right:14px}.obiettivi .voce-s b{font-weight:700}.obiettivi .valore{flex:none;color:var(--ac);white-space:nowrap}.obiettivi .barra{height:6px;margin:6px 0 2px}.obiettivi .fatto{opacity:.62}.obiettivi .fatto .valore{color:var(--ok)}
+.resoconto{width:100%;text-align:left}.resoconto>p{margin:8px 0}.resoconto .dati-r{margin-bottom:12px}.conti{display:grid;gap:8px}.conti>div{display:flex;align-items:center;gap:10px}.conti .barra{height:6px;margin-top:4px}.conti small{flex:none;text-align:right;color:var(--mu);line-height:1.25;white-space:nowrap}.conti small b{display:block;color:var(--txt,#fff)}
+.fermate{display:grid;gap:6px}.fermate>div{display:grid;grid-template-columns:112px 1fr 28px;gap:10px;align-items:center}.fermate b{text-align:right}.storico .resoconto{padding-bottom:12px}
+.legenda .figura{width:54px;height:54px}.legenda .figura>.ico,.legenda .figura>.sicona{transform:scale(1.7)}
+#guasto{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#3a1c20;border-top:1px solid var(--ko);box-shadow:0 -6px 24px #0009}
+#guasto[hidden]{display:none}#guasto>span{flex:1 1 260px;display:grid;gap:2px}#guasto small{color:var(--mu,#c9d3d0)}

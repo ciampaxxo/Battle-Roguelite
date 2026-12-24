@@ -27,11 +27,11 @@ function valido(d) {
   if (!oggetto(d) || !sicuro(d) || !Object.keys(d).length || Object.keys(d).some(k => !CHIAVI.includes(k))) return false;
   const m = d['scalata-meta'], g = d['draft-meta'], sto = d['draft-storico'], s = d.suoni, c = d.copertina;
   if (c && !(oggetto(c) && Object.values(c).every(l => Array.isArray(l) && l.length === 3 && l.every(x => /^[a-z0-9]+$/.test(x))))) return false;
-  if (m && !(oggetto(m) && numeri(m, ['punti', 'record', 'scalate', 'vittorie', 'recordValore']) && ['sb', 'dex', 'shiny', 'giorni'].every(k => m[k] === undefined || oggetto(m[k])) && ['compagni', 'compagniShiny'].every(k => m[k] === undefined || Array.isArray(m[k])))) return false;
-  if (g && !(oggetto(g) && numeri(g, ['record', 'vette', 'vinte', 'perse']))) return false;
+  if (m && !(oggetto(m) && numeri(m, ['punti', 'record', 'scalate', 'vittorie', 'recordValore', 'sfideGiorno']) && ['sb', 'dex', 'shiny', 'giorni', 'obiettivi', 'omaggi'].every(k => m[k] === undefined || oggetto(m[k])) && ['compagni', 'compagniShiny', 'storia'].every(k => m[k] === undefined || Array.isArray(m[k])) && (m.storia || []).every(oggetto) && (!m.omaggi || numeri(m.omaggi, ['comune', 'raro'])))) return false;
+  if (g && !(oggetto(g) && numeri(g, ['record', 'vette', 'vinte', 'perse', 'metroV', 'metroP']))) return false;
   for (const k of ['scalata2-run', 'scalata2-giorno']) if (d[k] && !(oggetto(d[k]) && Array.isArray(d[k].squadra) && d[k].squadra.length && Array.isArray(d[k].medaglie) && numeri(d[k], ['mappa', 'strato']))) return false;
   if (d['draft2-partita'] && !(oggetto(d['draft2-partita']) && Array.isArray(d['draft2-partita'].squadre))) return false;
-  if (sto && !Array.isArray(sto) || s && !(oggetto(s) && numeri(s, ['musica', 'versi']))) return false;
+  if (sto && !(Array.isArray(sto) && sto.every(oggetto)) || s && !(oggetto(s) && numeri(s, ['musica', 'versi']))) return false;
   return true;
 }
 /** Legge un codice senza applicarlo. Lancia un errore con un messaggio per il giocatore se non va bene. */

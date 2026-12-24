@@ -1,0 +1,7 @@
+{
+  "name": "prove-battle-roguelite",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node tutte.mjs", "veloci": "node tutte.mjs veloci" },
+  "dependencies": { "aedes": "2.2.0", "peer": "1.0.2", "playwright": "1.63.0", "ws": "8.23.4" }
+}

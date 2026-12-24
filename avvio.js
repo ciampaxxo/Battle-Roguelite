@@ -2,6 +2,7 @@
 import { $, app, testataCon } from './comune.js';
 import { home } from './gioco.js';
 import { homeDraft, homeOnline, entraDaLink } from './draft.js';
+import './errori.js';
 import { copertina, spriteCopertina } from './copertina.js';
 import { VERSIONE, strisciaApp, ascoltaApp, impostazioni } from './app.js';
 
@@ -13,7 +14,7 @@ function scegliModalita() {
     <div class="modi">
       ${carta('m-rogue', 'forest', 'Scalata', 'Parti con un Pokémon, cattura gli altri, evolvili e batti otto palestre, i Superquattro e il Campione.', copertina('scalata'))}
       ${carta('m-draft', 'city', 'Draft', 'Costruisci la squadra una scelta alla volta, con abilità e mosse casuali, e sfida il computer.', copertina('draft'))}
-      ${carta('m-online', 'beach', 'Online', 'Sfida un amico alla draft o in una battaglia Metronomo, dove la mossa la decide il caso.', copertina('online'))}
+      ${carta('m-online', 'beach', 'Online', 'Sfida un amico alla draft o in una battaglia Metronomo, oppure lottate insieme contro il computer.', copertina('online'))}
     </div>
     ${strisciaApp()}
     <p class="mu crediti">v${VERSIONE}. Gioco amatoriale non ufficiale. Lotte, sprite e animazioni di <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</p>`;
