@@ -52,7 +52,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `ponte.js`: ponte di riserva per l'online. Se il collegamento diretto non si apre entro 5 secondi, i messaggi passano da un server pubblico MQTT, cifrati con una chiave casuale scambiata tramite PeerJS. Usa EMQX, HiveMQ e Mosquitto insieme: basta che ne risponda uno.
 - `rete.js`: collegamento diretto tra due browser (WebRTC); il servizio pubblico PeerJS serve solo a farli incontrare. Chi ospita tiene la stanza aperta e un copione dei messaggi che servono a rimettere in pari chi rientra. La partita è salvata nel suo browser: draft, punteggio, seme e scelte della lotta, che rigiocate la ricostruiscono identica. Chi entra continua a provare da solo finché l'altro non risponde: sul telefono la pagina di chi ospita va in pausa quando passa a un'altra app (per esempio per mandare il link), e il collegamento parte appena torna.
 - `strumenti.js`: dà un voto agli strumenti in base a mosse, abilità, statistiche, debolezze e regole attive; la draft propone solo quelli utili, più la megapietra e un Cristallo Z adatto se quelle regole sono attive.
-- `comune.js`: dati, grafica, IA e schermata di lotta usati dalle due modalità. I pulsanti delle mosse mostrano la precisione del momento (con meteo, statistiche modificate, abilità e strumento propri; quelli avversari non si svelano) e la percentuale degli effetti.
+- `comune.js`: dati, grafica, IA e schermata di lotta usati dalle due modalità. I pulsanti delle mosse mostrano la precisione del momento (con meteo, statistiche modificate, abilità e strumento propri; quelli avversari non si svelano) e la percentuale degli effetti contro chi si ha davanti: conta tipi, stati, sostituto, campo e meteo, più abilità e strumento propri.
 - `campo.js`: collega la lotta alla scena animata e traduce i testi.
 - `engine/scena.js`: animazioni di lotta di Pokémon Showdown (mosse, ingressi, KO, meteo, barriere). Si rigenera con `tools/build-scena.mjs`.
 - `engine/sprite.js` e `img/`: misure degli sprite e tutta la grafica di Pokémon Showdown. Si rigenerano con `tools/scarica-grafica.mjs`.
@@ -81,6 +81,7 @@ node tutte.mjs
 
 - `dati.mjs`: sintassi, versione aggiornata, immagini e nomi citati nel codice.
 - `lotte.mjs`: lotte nel motore, singole, in doppio, Metronomo e cooperativa.
+- `effetti.mjs`: gli effetti secondari delle mosse, delle abilità e degli stati succedono con la percentuale scritta nel gioco (circa 137.000 tentativi nel motore).
 - `limite.mjs`: il limite di 5 reliquie e la sostituzione.
 - `reliquie.mjs`, `eventi.mjs`, `obiettivi.mjs`: ogni reliquia, ogni scelta degli eventi, ogni obiettivo con il suo premio.
 - `scalata.mjs [difficoltà] [partite] [secondi]`: scalate intere; serve anche a misurare la difficoltà.

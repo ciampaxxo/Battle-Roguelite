@@ -159,22 +159,72 @@ export function precisioneVera(poke, id, foe = vivi(poke.side.foe)[0]) {
   finally { foe.ability = ability; foe.item = item; if (bacca) poke.volatiles.micleberry = bacca; }
 }
 const EFFETTI = { brn: 'scottatura', par: 'paralisi', frz: 'congelamento', psn: 'veleno', tox: 'veleno grave', slp: 'sonno', flinch: 'tentenna', confusion: 'confusione' };
-const EFFETTI_FISSI = { triattack: [[20, 'stato a caso']], direclaw: [[50, 'stato a caso']], ficklebeam: [[30, 'potenza doppia']] };
+/** Effetti che nel motore sono scritti a mano: { p: percentuale, t: testo, e a volte ciò che serve per capire se può riuscire }. forse: non succede sempre, quindi non toglie spazio a un altro stato. */
+const EFFETTI_FISSI = {
+  triattack: [{ p: 20, t: 'stato a caso', stato: ['brn', 'par', 'frz'] }], direclaw: [{ p: 50, t: 'stato a caso', stato: ['psn', 'par', 'slp'] }], ficklebeam: [{ p: 30, t: 'potenza doppia' }],
+  alluringvoice: [{ p: 100, t: 'confusione se si è potenziato', vol: 'confusion' }], burningjealousy: [{ p: 100, t: 'scottatura se si è potenziato', stato: ['brn'], forse: true }], syrupbomb: [{ p: 100, t: 'Vel −1 per 3 turni', sue: { spe: -1 } }],
+  anchorshot: [{ p: 100, t: 'non può cambiare', vol: 'trapped' }], spiritshackle: [{ p: 100, t: 'non può cambiare', vol: 'trapped' }], throatchop: [{ p: 100, t: 'niente mosse sonore', vol: 'throatchop' }], psychicnoise: [{ p: 100, t: 'niente cure', vol: 'healblock' }],
+  saltcure: [{ p: 100, t: 'perde PS ogni turno', vol: 'saltcure' }], eeriespell: [{ p: 100, t: 'toglie 3 PP', vol: 'pp' }], stoneaxe: [{ p: 100, t: 'Levitoroccia' }], ceaselessedge: [{ p: 100, t: 'Punte' }],
+};
 const testoStat = b => { const k = Object.keys(b), v = b[k[0]]; return `${k.length > 4 ? 'tutte' : k.map(x => STAT_BREVI[x]).join(' e ')} ${v > 0 ? '+' : '−'}${Math.abs(v)}`; };
-/** Effetti aggiuntivi di una mossa: [percentuale, testo]. Con Leggiadro raddoppiano, con Forzabruta spariscono. */
-export function effettiMossa(id, abil = '') {
-  const m = Dex.moves.get(id), k = abil === 'serenegrace' ? 2 : 1, out = (EFFETTI_FISSI[m.id] || []).map(([c, t]) => [m.secondaries ? c * k : c, t]);
-  if (abil === 'sheerforce' && m.secondaries) return [];
-  for (const s of m.secondaries || []) {
-    const t = EFFETTI[s.status || s.volatileStatus] || (s.boosts || s.self?.boosts ? testoStat(s.boosts || s.self.boosts) : '');
-    if (t && s.chance) out.push([Math.min(100, s.chance * k), t]);
+/** Effetti aggiuntivi di una mossa usata con questa abilità e questo strumento. doppi: l'arcobaleno di due Patti, in doppio, raddoppia le probabilità.
+ *  stato, vol, sue: ciò che subisce il bersaglio; mie: le statistiche di chi la usa. */
+function effettiDi(id, { abil = '', strum = '', doppi = false, largo = false } = {}) {
+  const m = Dex.moves.get(id), out = [], colpo = m.category !== 'Status', lancio = m.id === 'fling' && Dex.items.get(strum).fling;
+  if (lancio?.status) out.push({ p: 100, t: EFFETTI[lancio.status], stato: [lancio.status] }); else if (lancio?.volatileStatus) out.push({ p: 100, t: EFFETTI[lancio.volatileStatus], vol: lancio.volatileStatus });
+  if (!(abil === 'sheerforce' && m.secondaries)) {      // Forzabruta li toglie tutti
+    out.push(...(EFFETTI_FISSI[m.id] || []).map(x => ({ ...x, sec: !!m.secondaries })));
+    const mie = v => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, abil === 'contrary' ? -x : abil === 'simple' ? x * 2 : x]));
+    for (const s of m.secondaries || []) {
+      if (!s.chance) continue; const io = s.self?.boosts && mie(s.self.boosts);
+      if (s.status) out.push({ p: s.chance, t: EFFETTI[s.status], stato: [s.status], sec: true }); else if (EFFETTI[s.volatileStatus]) out.push({ p: s.chance, t: EFFETTI[s.volatileStatus], vol: s.volatileStatus, sec: true });
+      else if (s.boosts) out.push({ p: s.chance, t: testoStat(s.boosts), sue: s.boosts, sec: true }); else if (io) out.push({ p: s.chance, t: testoStat(io), mie: io, sec: true });
+    }
+    if (m.self?.chance && m.self.boosts) { const io = mie(m.self.boosts); out.push({ p: m.self.chance, t: testoStat(io), mie: io, sec: true }); }
   }
-  if (m.self?.chance && m.self.boosts) out.push([Math.min(100, m.self.chance * k), testoStat(m.self.boosts)]);
+  const grazia = abil === 'serenegrace'; if (doppi) for (const x of out) if (x.sec && !(grazia && x.vol === 'flinch')) x.p *= 2;
+  if (colpo && (['kingsrock', 'razorfang'].includes(strum) || abil === 'stench') && !out.some(x => x.vol === 'flinch')) out.push({ p: 10, t: EFFETTI.flinch, vol: 'flinch', sec: true });
+  for (const x of out) if (x.sec) x.p = Math.min(100, x.p * (grazia ? 2 : 1));
+  if (colpo && abil === 'toxicchain') out.push({ p: 30, t: EFFETTI.tox, stato: ['tox'] });
+  if (colpo && abil === 'poisontouch' && m.flags.contact && !(strum === 'punchingglove' && m.flags.punch)) out.push({ p: 30, t: EFFETTI.psn, stato: ['psn'] });
+  if (m.multihit || colpo && abil === 'parentalbond' && !largo && !m.ohko && !['noparentalbond', 'charge', 'futuremove'].some(f => m.flags[f])) for (const x of out) x.t += ' a colpo';      // ogni colpo ha la sua probabilità
   return out;
+}
+/** Le percentuali da scrivere. Un Pokémon ha un solo problema di stato alla volta: il secondo riesce solo se il primo è fallito, e due uguali si sommano. q: quanta parte dell'effetto può riuscire. */
+function unisciEffetti(l, q = () => 1) {
+  const out = new Map(); let libero = 1;
+  for (const x of l) { let p = x.p * q(x); if (x.stato && !x.forse) { p *= libero; libero -= p / 100; } out.set(x.t, (out.get(x.t) || 0) + p); }
+  return [...out].map(([t, p]) => [Math.round(p), t]);
+}
+/** Le percentuali scritte sulle schede: [percentuale, testo]. */
+export const effettiMossa = (id, abil, strum) => unisciEffetti(effettiDi(id, { abil, strum }));
+/** Quanta parte dell'effetto può riuscire adesso, da 0 a 1, contando solo ciò che si vede: tipi, stato, sostituto, meteo, campo, Salvaguardia, statistiche al limite.
+ *  Abilità e strumento dell'avversario non contano, per non svelarli. */
+function possibile(x, poke, foe, m) {
+  const b = poke.battle, passa = poke.hasAbility('infiltrator');
+  if (x.mie) return +Object.entries(x.mie).some(([k, v]) => v > 0 ? poke.boosts[k] < 6 : poke.boosts[k] > -6);
+  if (!x.stato && !x.vol && !x.sue) return 1;
+  if (foe.volatiles.substitute && !m.flags.bypasssub && !passa) return 0;
+  const lato = foe.side.sideConditions, tipi = (foe.illusion || foe).getTypes(), { ability, item } = foe; foe.ability = foe.item = ''; const aTerra = foe.isGrounded(); foe.ability = ability; foe.item = item;
+  const riparo = lato.safeguard && !passa || aTerra && b.field.isTerrain('mistyterrain');
+  if (x.sue) return +(Object.entries(x.sue).some(([k, v]) => v < 0 ? foe.boosts[k] > -6 : foe.boosts[k] < 6) && !(lato.mist && !passa));
+  if (x.vol === 'confusion') return +!(foe.volatiles.confusion || riparo);
+  if (x.vol === 'flinch') return +!foe.volatiles.dynamax;
+  if (x.vol === 'trapped') return +!tipi.includes('Ghost');
+  if (x.vol) return 1;
+  if (foe.status || riparo) return 0;
+  return x.stato.filter(st => (['psn', 'tox'].includes(st) && poke.hasAbility('corrosion') || b.dex.getImmunity(st, tipi)) && !(st === 'frz' && ['sunnyday', 'desolateland'].includes(b.field.effectiveWeather())) && !(st === 'slp' && aTerra && b.field.isTerrain('electricterrain'))).length / x.stato.length;
+}
+/** Gli effetti di una mossa contro chi si ha davanti: [percentuale di adesso, testo]. Se colpisce più avversari vale quello su cui riesce meglio. */
+export function effettiVeri(poke, id, nemici = vivi(poke.side.foe)) {
+  const m = Dex.moves.get(id), foes = nemici.filter(f => f && !f.fainted);
+  const l = effettiDi(id, { abil: poke.ignoringAbility() ? '' : poke.ability, strum: poke.ignoringItem() ? '' : poke.item, doppi: !!poke.side.sideConditions.waterpledge, largo: foes.length > 1 && ['allAdjacent', 'allAdjacentFoes'].includes(m.target) });
+  const ognuno = foes.length ? foes.map(f => unisciEffetti(l, x => possibile(x, poke, f, m))) : [unisciEffetti(l)];
+  return ognuno[0].map(([, t], k) => [Math.max(...ognuno.map(o => o[k][0])), t]);
 }
 export const testoEffetti = l => l.map(([c, t]) => `${c}% ${t}`);
 /** Quello che serve sapere del proprio Pokémon per i pulsanti delle mosse: tipo, precisione ed effetti reali, e se colpisce gli Spettro. */
-const datiMosse = (p, nemici) => ({ tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), prec: Object.fromEntries(p.moves.map(id => [id, nemici ? nemici.map(f => f && !f.fainted ? precisioneVera(p, id, f) : null) : precisioneVera(p, id)])), effetti: Object.fromEntries(p.moves.map(id => [id, effettiMossa(id, p.ignoringAbility() ? '' : p.ability)])), spettri: p.hasAbility(['scrappy', 'mindseye']) });
+const datiMosse = (p, nemici) => ({ tipi: Object.fromEntries(p.moves.map(id => [id, tipoVero(p, id)])), prec: Object.fromEntries(p.moves.map(id => [id, nemici ? nemici.map(f => f && !f.fainted ? precisioneVera(p, id, f) : null) : precisioneVera(p, id)])), effetti: Object.fromEntries(p.moves.map(id => [id, effettiVeri(p, id)])), spettri: p.hasAbility(['scrappy', 'mindseye']) });
 /** In doppio è un elenco, uno per posto, e ogni precisione è a sua volta un elenco: una per avversario. */
 export const miei = side => inDoppio(side.battle) ? side.active.map(p => p && !p.fainted ? datiMosse(p, side.foe.active) : null) : side.active[0] && datiMosse(side.active[0]);
 /** Quello che si vede dei Pokémon in campo di un lato. segreto: abilità e strumento restano nascosti. */
@@ -467,7 +517,7 @@ export function apriLotta(info) {
         const col = (TIPI[tipo] || ['', '#777'])[1], vera = z || max?.[i] ? { ...mv, category: base.category, damage: 0, damageCallback: 0, ohko: 0, id: '' } : base, ef = etichetta(vera, z ? suoTipo : tipo), bers = z ? z.target : max?.[i] ? max[i].target : m.target, no = m.disabled || m.pp === 0 || pot === 'zmove' && !z || max?.[i]?.disabled;
         if (m.id === 'recharge') { mire[i] = [[], base, 'Normal']; return `<button data-mv="${i + 1}" style="--t:#777"><span class="chi"><b>Si ricarica</b><small class="dati"><span>Salta questo turno</span></small></span></button>`; }
         mire[i] = [bersagli(bers, base.category === 'Status'), vera, z ? suoTipo : tipo];
-        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span>${doppio && AMPIEZZA[bers] && base.category !== 'Status' ? `<span>${AMPIEZZA[bers]}</span>` : ''}</small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff">${t}</small>`).join('')}</span>${badge(ef)}</button>`; }).join('')}</div>
+        return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span>${doppio && AMPIEZZA[bers] && base.category !== 'Status' ? `<span>${AMPIEZZA[bers]}</span>` : ''}</small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff${t.startsWith('0%') ? ' nullo' : ''}">${t}</small>`).join('')}</span>${badge(ef)}</button>`; }).join('')}</div>
         <div class="riga azioni">
           ${soloMetronomo ? '<button id="tutti" class="pri">Metronomo con tutti e due</button>' : ''}
           <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra && p.mio) ? 'disabled' : ''}>Cambia Pokémon</button>
