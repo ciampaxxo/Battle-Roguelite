@@ -1,0 +1,33 @@
+# A ogni modifica: gioca da sola lotte e partite intere e controlla che non ci siano errori.
+name: Prove
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prove-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prove/package-lock.json
+      - run: npm ci
+        working-directory: prove
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: prove
+      - run: node prove/tutte.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: schermate
+          path: prove/foto
+          if-no-files-found: ignore
