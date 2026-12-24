@@ -16,6 +16,7 @@ export async function gioca({ fine, SENZA, basta }) {
       const pref = (hp.filter(v => v < 50).length >= Math.max(1, hp.length / 2) ? ['Centro Pokémon'] : []).concat(hp.length < 6 ? ['Zona di cattura'] : [], Math.random() < .5 ? ['Disco raro', 'Strumenti', 'Evento'] : [], ['Allenatore', 'Pokémon selvatico', 'Capo', 'Allenatore esperto', 'Pokémon leggendario', 'Evento', 'Centro Pokémon', 'Disco raro', 'Strumenti', 'Zona di cattura', 'Scambio']);
       const k = pref.map(p => nomi.indexOf(p)).find(i => i >= 0) ?? 0; passi.push(`→ ${nomi[k]} [${hp.map((x, i) => `${lv[i]}:${x}%`)}]`); return tocca(nodi[k]);
     }
+    const vie = q('[data-lascia]').filter(x => !x.hasAttribute('disabled')); if (vie.length) return tocca(caso([...vie, $('#ann')]));      // al limite: ne sostituisce una a caso, o rinuncia
     if (q('[data-rel]').length) { if (SENZA) { const r = partita(); r.coda = r.coda.filter(x => x.t !== 'reliquia'); localStorage['scalata2-run'] = JSON.stringify(r); return 'ricarica'; } return tocca(caso(q('[data-rel]'))); }
     if (q('[data-ev]').length) return tocca(caso(q('[data-ev]')));
     if (/si evolve/.test(h)) return tocca(q('[data-sp]')[0]);

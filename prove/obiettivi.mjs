@@ -45,7 +45,7 @@ await prova('obiettivi', async ({ base, apri, male, foto }) => {
     if (l.some(x => !m.obiettivi?.[x])) await foto(p, 'obiettivi-' + nome);
   };
   const capo = 'r.strato = r.grafo.strati.length - 1; r.pos = 0; r.percorso = r.grafo.strati.map(() => 0); r.inCorso = "boss";', nodo = 'r.strato = 0; r.pos = 0; r.percorso = [0];';
-  const lega = 'r.squadra = S; r.diff = "difficile"; r.doppio = true; r.mappa = 9; r.medaglie = [0, 1, 2, 3, 4, 5, 6, 7]; r.reliquie = ["mirino", "guscio", "grazia", "linfa", "rugiada", "respiro", "velo", "lente", "rivalsa", "scudo", "scatto"];';
+  const lega = 'r.squadra = S; r.diff = "difficile"; r.doppio = true; r.mappa = 9; r.medaglie = [0, 1, 2, 3, 4, 5, 6, 7]; r.reliquie = ["grazia", "linfa", "respiro", "rugiada", "scudo"];';
   await Promise.all([
     daiProgressi(),
     inLotta('palestra', ['m1', 'm4', 'cure3', 'mono3', 'pochi', 'intatti'], `r.squadra = S.slice(0, 3); r.mappa = 3; r.medaglie = [0, 1, 2]; ${capo}`),
@@ -53,7 +53,7 @@ await prova('obiettivi', async ({ base, apri, male, foto }) => {
 inLotta('finale', ['rivale'], `${lega} r.strato = -1; r.pos = null; r.grafo = null; r.percorso = [];`),
     inLotta('campione', ['lega', 'dura', 'cure', 'mono'], `${lega} r.boss = 4; ${capo}`),
     inLotta('leggendario', ['legg'], `r.squadra = S; r.mappa = 4; ${nodo} r.grafo.strati[0][0].tipo = r.inCorso = "leggendario";`),
-    inLotta('reliquie', ['rel6'], `r.squadra = S; r.reliquie = ["mirino", "guscio", "grazia", "linfa", "rugiada"]; ${nodo} r.inCorso = "evoluzione"; r.coda = [{ t: "reliquia", opz: ["velo", "lente", "scudo"] }];`),
+    inLotta('reliquie', ['rel6'], `r.squadra = S; r.reliquie = ["mirino", "guscio", "grazia", "linfa"]; ${nodo} r.inCorso = "evoluzione"; r.coda = [{ t: "reliquia", opz: ["velo", "lente", "scudo"] }];`),
   ]);
   const mancano = elenco.filter(o => !raggiunti.has(o.id)); if (mancano.length) male(`non raggiunti: ${mancano.map(o => o.id)}`);
   return `${raggiunti.size} obiettivi raggiunti su ${elenco.length}`;

@@ -57,8 +57,10 @@ await prova(`online ${gioco}${guasti ? ' con disconnessioni, seme ' + seme0 : ''
     if (gioco !== 'metro' && new Set(sa.flat()).size !== quanti * 2) male('uno stesso Pokémon in tutte e due le squadre');
     if (gioco === 'coop' && s[0].comanda.some(x => s[1].comanda.includes(x))) male(`tutti e due hanno comandato lo stesso Pokémon: ${s[0].comanda} / ${s[1].comanda}`);
     // l'altra squadra resta segreta fino alla lotta, e all'ospite non arrivano mai i dati interni di chi ospita
-    const dati = visti.map(t => JSON.parse(t)), prima = visti.filter((t, i) => dati[i].t === 'copione' ? !dati[i].lista.some(x => ['lotta', 'fine'].includes(x.t)) : ['draft', 'altro', 'capo', 'attesa'].includes(dati[i].t)).join();
-    if (gioco !== 'coop') { const fuga = sa[0].filter(x => !sa[1].includes(x) && prima.includes(`"specie":"${id(x)}"`)); if (fuga.length) male(`squadra segreta trapelata: ${fuga}`); }
+    // (non contano le proposte fatte all'ospite: un Pokémon che ha rifiutato può uscire dopo a chi ospita)
+    const dati = visti.map(t => JSON.parse(t)), primi = dati.filter(d => d.t === 'copione' ? !d.lista.some(x => ['lotta', 'fine'].includes(x.t)) : ['draft', 'altro', 'capo', 'attesa'].includes(d.t));
+    const prima = JSON.stringify(primi, (k, v) => k === 'offerta' ? undefined : v), proposti = JSON.stringify(primi.flatMap(d => d.P?.offerta || []));
+    if (gioco !== 'coop') { const fuga = sa[0].filter(x => !sa[1].includes(x) && prima.includes(`"specie":"${id(x)}"`)); if (fuga.length) male(`squadra segreta trapelata: ${fuga}`); const rif = sa[0].filter(x => proposti.includes(`"specie":"${id(x)}"`)); if (rif.length) out.push(`rifiutati dall'ospite e presi da chi ospita: ${rif}`); }
     const vietate = visti.filter(t => /"(seme|scelte|capi|parti|chiave|avv)":/.test(t)).length; if (vietate) male(`${vietate} messaggi con dati interni`);
     out.push(`messaggi all'ospite ${visti.length}, il più lungo ${Math.max(...visti.map(t => t.length))} byte`);
     const st = await Promise.all('AB'.split('').map(n => G[n].p.evaluate(() => JSON.parse(localStorage['draft-storico'] || '[]')))); if (st.some(l => l.length !== 1 || !!l[0].coop !== (gioco === 'coop'))) male(`storico sbagliato: ${JSON.stringify(st).slice(0, 300)}`);

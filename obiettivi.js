@@ -16,7 +16,7 @@ export const OBIETTIVI = [
   { id: 'pochi', nome: 'Pochi ma buoni', testo: 'Batti il quarto capopalestra, o uno successivo, con al massimo 3 Pokémon in squadra.', premio: UOVO },
   { id: 'intatti', nome: 'Palestra perfetta', testo: 'Batti un capopalestra senza che nessuno dei tuoi vada KO.', premio: P(10) },
   { id: 'legg', nome: 'Faccia a faccia', testo: 'Batti un Pokémon leggendario.', premio: P(10) },
-  { id: 'rel6', nome: 'Antiquario', testo: 'Tieni 6 reliquie nella stessa scalata.', premio: P(15) },
+  { id: 'rel6', nome: 'Antiquario', testo: 'Tieni 5 reliquie nella stessa scalata.', premio: P(15) },      // erano 6 prima del limite: il nome resta per chi l'ha già raggiunto
   { id: 'dex50', nome: 'Apprendista', testo: 'Cattura 50 Pokémon diversi.', premio: P(10), stato: m => [presi(m), 50] },
   { id: 'dex150', nome: 'Collezionista', testo: 'Cattura 150 Pokémon diversi.', premio: UOVO, stato: m => [presi(m), 150] },
   { id: 'dex400', nome: 'Enciclopedia', testo: 'Cattura 400 Pokémon diversi.', premio: RARO, stato: m => [presi(m), 400] },

@@ -12,7 +12,7 @@ Roguelite a mappe ispirato alla struttura di [Pokelike](https://pokelike.xyz/), 
 - **Pokédex e compagni:** il Pokédex ricorda i Pokémon visti e catturati in tutte le scalate. A ogni medaglia si conserva lo stadio base di tutta la squadra, e la scalata dopo può iniziare con uno di loro. I leggendari si conservano solo vincendo.
 - **Shiny:** selvatici, catture, uova, scambi e primi compagni sono shiny una volta su 4096. Uno shiny selvatico battuto si unisce sempre, il Pokédex lo segna a parte e, se conservato, anche il compagno resta shiny.
 - **Difficoltà:** facile, normale o difficile (`DIFFICOLTA`): cambiano livelli e strumenti dei nemici, PS recuperati dopo le vittorie e punti. A difficile si lotta in doppio (`run.doppio`): si parte con due compagni e anche i selvatici sono in coppia. La sfida del giorno è sempre a normale.
-- **Reliquie:** dopo ogni capopalestra se ne sceglie una su tre, e gli eventi ne danno altre. Sono 23 effetti che valgono per tutta la scalata (`reliquie.js`): quelli di lotta si agganciano al motore, quelli di mappa sono letti da `gioco.js` con `ha('nome')`.
+- **Reliquie:** dopo ogni capopalestra se ne sceglie una su tre, e gli eventi ne danno altre. Se ne tengono al massimo 5 (`MAX_RELIQUIE`): da lì in poi una nuova prende il posto di una delle proprie, scelta dal giocatore, che può anche rinunciare. Sono 23 effetti che valgono per tutta la scalata (`reliquie.js`): quelli di lotta si agganciano al motore, quelli di mappa sono letti da `gioco.js` con `ha('nome')`.
 - **Eventi:** 12 incontri con due o tre scelte, quasi sempre un rischio in cambio di un premio migliore (`eventi.js`).
 - **Obiettivi:** 23, si raggiungono una volta sola e danno punti o un uovo gratis (`obiettivi.js`).
 - **Le tue scalate:** a fine partita un riepilogo dice dove ti sei fermato, chi ti ha battuto, KO e danni di ogni Pokémon. Restano le ultime 40, con le mappe in cui finiscono; "Copia i dati" le mette in un testo utile per regolare la difficoltà.
@@ -81,6 +81,7 @@ node tutte.mjs
 
 - `dati.mjs`: sintassi, versione aggiornata, immagini e nomi citati nel codice.
 - `lotte.mjs`: lotte nel motore, singole, in doppio, Metronomo e cooperativa.
+- `limite.mjs`: il limite di 5 reliquie e la sostituzione.
 - `reliquie.mjs`, `eventi.mjs`, `obiettivi.mjs`: ogni reliquia, ogni scelta degli eventi, ogni obiettivo con il suo premio.
 - `scalata.mjs [difficoltà] [partite] [secondi]`: scalate intere; serve anche a misurare la difficoltà.
 - `draft.mjs`: sfida, Metronomo e scalata draft contro il computer.

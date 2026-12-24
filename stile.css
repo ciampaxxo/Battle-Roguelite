@@ -316,6 +316,7 @@ textarea{font:inherit;font-size:16px;width:100%;margin-top:10px;padding:10px 12p
 .obiettivi{width:100%;text-align:left}.obiettivi .voce-s{padding-right:14px}.obiettivi .voce-s b{font-weight:700}.obiettivi .valore{flex:none;color:var(--ac);white-space:nowrap}.obiettivi .barra{height:6px;margin:6px 0 2px}.obiettivi .fatto{opacity:.62}.obiettivi .fatto .valore{color:var(--ok)}
 .resoconto{width:100%;text-align:left}.resoconto>p{margin:8px 0}.resoconto .dati-r{margin-bottom:12px}.conti{display:grid;gap:8px}.conti>div{display:flex;align-items:center;gap:10px}.conti .barra{height:6px;margin-top:4px}.conti small{flex:none;text-align:right;color:var(--mu);line-height:1.25;white-space:nowrap}.conti small b{display:block;color:var(--txt,#fff)}
 .fermate{display:grid;gap:6px}.fermate>div{display:grid;grid-template-columns:112px 1fr 28px;gap:10px;align-items:center}.fermate b{text-align:right}.storico .resoconto{padding-bottom:12px}
+.lasciabili [disabled]{opacity:.6;cursor:default;pointer-events:none}
 .legenda .figura{width:54px;height:54px}.legenda .figura>.ico,.legenda .figura>.sicona{transform:scale(1.7)}
 #guasto{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#3a1c20;border-top:1px solid var(--ko);box-shadow:0 -6px 24px #0009}
 #guasto[hidden]{display:none}#guasto>span{flex:1 1 260px;display:grid;gap:2px}#guasto small{color:var(--mu,#c9d3d0)}

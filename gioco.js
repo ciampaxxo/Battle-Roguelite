@@ -88,8 +88,9 @@ const nomi = l => l.map(id => Dex.species.get(id).name).join(', ');
 const sb = id => meta.sb[id] || 0;
 // ---------- reliquie, cose da scegliere e obiettivi ----------
 const ha = id => !!run?.reliquie?.includes(id);
-/** Tre reliquie che non si hanno ancora. */
-const offertaReliquie = () => mischia(Object.keys(RELIQUIE).filter(id => !ha(id))).slice(0, 3);
+const MAX_RELIQUIE = 5, piene = () => (run.reliquie?.length || 0) >= MAX_RELIQUIE;      // da piene, una nuova prende il posto di un'altra
+/** Tre reliquie che non si hanno ancora (gli Stivali solo se resta qualche volo). */
+const offertaReliquie = () => mischia(Object.keys(RELIQUIE).filter(id => !ha(id) && !(id === 'stivali' && run.stivali === 0))).slice(0, 3);
 /** Ciò che resta da scegliere prima di tornare alla mappa. È salvato nella partita: ricaricando la pagina lo si ritrova. */
 const inCoda = x => { if (x.t !== 'reliquia' || x.opz.length) (run.coda ||= []).push(x); };
 /** Segna gli obiettivi raggiunti e consegna i premi: ognuno vale una volta sola. Restituisce quelli nuovi. */
@@ -444,7 +445,7 @@ const raggiungibili = () => {
   return g.archi[run.strato].filter(([i]) => i === run.pos).map(([, j]) => j);
 };
 /** Con gli Stivali alati si può andare anche dove non porta nessuna strada. */
-const voli = () => run.stivali > 0 && run.mappa !== FINALE && run.strato >= 0 && run.strato + 1 < run.grafo.strati.length ? run.grafo.strati[run.strato + 1].map((_, i) => i).filter(i => !raggiungibili().includes(i)) : [];
+const voli = () => ha('stivali') && run.stivali > 0 && run.mappa !== FINALE && run.strato >= 0 && run.strato + 1 < run.grafo.strati.length ? run.grafo.strati[run.strato + 1].map((_, i) => i).filter(i => !raggiungibili().includes(i)) : [];
 function infoNodo(n) {
   const [ic, nome, desc] = n.tipo === 'boss' && run.mappa >= SUPER ? [volto(LEGA[n.boss].sprite), LEGA[n.boss].titolo + ' · ' + LEGA[n.boss].nome, n.boss === 4 ? 'Sei Pokémon di tipi diversi: è l\'ultima lotta.' : `Specialista ${TIPI[run.tipiBoss[8 + n.boss]][0]}. Vincendo la squadra viene curata.`]
     : n.tipo === 'boss' ? [volto(capoDi(run.mappa).sprite), 'Capopalestra ' + capoDi(run.mappa).nome, `Specialista ${TIPI[run.tipiBoss[run.mappa]][0]}. ${NODI.boss[2]}`] : NODI[n.tipo];
@@ -500,11 +501,11 @@ function cura(k, m) { if (k === 'pozione') m.hp = Math.min(1, m.hp + (ha('erbe')
 function lato() {
   if (inMano && !run.squadra.some(m => puoi(inMano, m))) inMano = '';
   $('#lato').innerHTML = `<div class="borsa">${[['pozione', 'potion', 'Pozioni'], ['revive', 'revive', 'Revitalizzanti']].map(([k, ic, n]) => `<button data-uso="${k}" aria-pressed="${inMano === k}" ${run.squadra.some(m => puoi(k, m)) ? '' : 'disabled'} aria-label="${n}: ${run.borsa[k]}">${png(ic)}<span>${n}</span><b>${run.borsa[k]}</b></button>`).join('')}${run.catalogo ? `<button id="catalogo" class="solo-ico" ${run.squadra.some(formaRotom) ? '' : 'disabled'} aria-label="Catalogo Rotom" title="Catalogo Rotom">${png('rotom-catalog')}</button>` : ''}</div>
-    ${run.reliquie?.length ? `<button class="reliquie" id="reliquie" aria-label="Le tue reliquie: ${run.reliquie.map(id => esc(RELIQUIE[id].nome)).join(', ')}">${run.reliquie.map(id => oggetto(RELIQUIE[id].ic)).join('')}<span>Reliquie</span></button>` : ''}
+    ${run.reliquie?.length ? `<button class="reliquie" id="reliquie" aria-label="Le tue reliquie: ${run.reliquie.map(id => esc(RELIQUIE[id].nome)).join(', ')}">${run.reliquie.map(id => oggetto(RELIQUIE[id].ic)).join('')}<span>Reliquie ${run.reliquie.length} di ${MAX_RELIQUIE}</span></button>` : ''}
     <div class="sq">${run.squadra.map((m, i) => { const sp = Dex.species.get(m.set.species); return `<button class="membro ${m.set.shiny ? 'shiny' : ''} ${m.hp <= 0 ? 'ko' : ''} ${inMano ? puoi(inMano, m) ? 'cura' : 'no' : ''}" data-m="${i}" data-lv="${m.set.level}" data-hp="${Math.round(m.hp * 100)}" style="--t:${coloreTipo(sp.types[0])}" aria-label="${esc(sp.name)}${m.set.shiny ? ' shiny' : ''}, livello ${m.set.level}, PS ${Math.round(m.hp * 100)}%">${iconaPoke(sp.id)}<b class="nome">${esc(sp.name)}</b><small>Lv ${m.set.level}</small><span class="tt">${sp.types.map(tipoIco).join('')}${iconaStrum(m.set.item)}</span>${barraPS(m.hp)}</button>`; }).join('')}${[...Array(6 - run.squadra.length)].map(() => '<span class="membro vuoto"></span>').join('')}</div>
     <p class="mu suggerimento">${inMano ? 'Tocca il Pokémon da curare.' : run.viaDura ? 'Su questa via non puoi curare la squadra.' : 'Il primo Pokémon è quello che entra in campo.'}</p>`;
   $('#catalogo')?.addEventListener('click', () => { const l = run.squadra.filter(formaRotom); if (l.length > 1) toast('Tocca il Rotom che deve cambiare forma'); else cambiaForma(l[0], prosegui); });
-  $('#reliquie')?.addEventListener('click', () => finestra(`<h2>Le tue reliquie</h2><p class="mu">Valgono fino alla fine della scalata.</p><div class="legenda">${run.reliquie.map(id => `<div><span class="figura">${oggetto(RELIQUIE[id].ic)}</span><span><b>${RELIQUIE[id].nome}</b><br><span class="mu">${RELIQUIE[id].testo}${id === 'stivali' ? ` Voli rimasti: ${run.stivali}.` : ''}</span></span></div>`).join('')}</div>`));
+  $('#reliquie')?.addEventListener('click', () => finestra(`<h2>Le tue reliquie</h2><p class="mu">Valgono fino alla fine della scalata. Ne puoi tenere ${MAX_RELIQUIE}: quando ne scegli una in più, decidi quale lasciare.</p><div class="legenda">${run.reliquie.map(id => `<div><span class="figura">${oggetto(RELIQUIE[id].ic)}</span><span><b>${RELIQUIE[id].nome}</b><br><span class="mu">${testoReliquia(id)}</span></span></div>`).join('')}</div>`));
   $('#lato').querySelectorAll('[data-uso]').forEach(b => b.addEventListener('click', () => { inMano = inMano === b.dataset.uso ? '' : b.dataset.uso; lato(); }));
   $('#lato').querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { const m = run.squadra[+b.dataset.m]; if (!inMano) return dettaglio(m); if (puoi(inMano, m)) { cura(inMano, m); inMano = ''; lato(); } }));
 }
@@ -581,15 +582,30 @@ function svolgi(c) {
   if (c.t === 'cattura') { segnaSet(c.sets, 1); return catturaDa(c.sets, c.titolo, fatto); }
   fatto();
 }
+const testoReliquia = id => `${RELIQUIE[id].testo}${id === 'stivali' && run.stivali >= 0 ? ` Voli rimasti: ${run.stivali}.` : ''}`;
+/** Si prende una reliquia nuova. Se se ne hanno già MAX_RELIQUIE si tocca anche quella da lasciare, oppure si rinuncia. */
 function sceltaReliquia(opz, dopo) {
-  app.innerHTML = `${testata('Scegli una reliquia', 'Il suo effetto dura fino alla fine della scalata')}
-    <div class="scelte">${opz.map(id => `<div class="card click premio" data-rel="${id}" ${TOCCO}><span class="figura">${oggetto(RELIQUIE[id].ic)}</span><span class="chi"><b class="nome">${RELIQUIE[id].nome}</b><span class="mu">${RELIQUIE[id].testo}</span></span></div>`).join('')}</div>`;
-  scrollTo(0, 0);
-  app.querySelectorAll('[data-rel]').forEach(c => c.addEventListener('click', () => {
-    const id = c.dataset.rel; if (ha(id)) return dopo();
-    (run.reliquie ||= []).push(id); if (id === 'stivali') run.stivali = 3; if (['borsone', 'dado'].includes(id)) scorta(id);
-    toast(`Ora hai: ${RELIQUIE[id].nome}`); if (run.reliquie.length >= 6) raggiungi('rel6'); dopo();
-  }, { once: true }));
+  const mie = run.reliquie ||= [], cambio = piene(); let nuova = null;
+  const carta = (id, dati, cls = '') => `<div class="card click premio ${cls}" ${dati} ${TOCCO}><span class="figura">${oggetto(RELIQUIE[id].ic)}</span><span class="chi"><b class="nome">${RELIQUIE[id].nome}</b><span class="mu">${testoReliquia(id)}</span></span></div>`;
+  const prendi = (id, via) => {
+    if (ha(id)) return dopo();
+    if (via) mie[mie.indexOf(via)] = id; else mie.push(id);
+    if (id === 'stivali') run.stivali ??= 3; if (['borsone', 'dado'].includes(id)) scorta(id);
+    toast(via ? `Lasci ${RELIQUIE[via].nome} e prendi ${RELIQUIE[id].nome}` : `Ora hai: ${RELIQUIE[id].nome}`); if (piene()) raggiungi('rel6'); dopo();
+  };
+  const disegna = () => {
+    app.innerHTML = `${testata('Scegli una reliquia', cambio ? `Ne hai già ${mie.length}: la nuova prende il posto di un'altra` : 'Il suo effetto dura fino alla fine della scalata')}
+      <div class="scelte">${opz.map(id => carta(id, `data-rel="${id}"`, id === nuova ? 'sel' : '')).join('')}</div>
+      ${cambio ? `<h2 id="qui">${nuova ? `Quale lasci per ${RELIQUIE[nuova].nome}?` : 'Le tue reliquie'}</h2><div class="scelte lasciabili">${mie.map(id => carta(id, `data-lascia="${id}" ${nuova ? '' : 'disabled aria-disabled="true"'}`)).join('')}</div>
+      <div class="piede"><button id="ann">Tieni le tue reliquie</button></div>` : ''}`;
+    app.querySelectorAll('[data-rel]').forEach(c => c.addEventListener('click', () => {
+      if (!cambio) return prendi(c.dataset.rel);
+      const y = scrollY; nuova = c.dataset.rel; disegna(); scrollTo(0, y); $('#qui').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, { once: true }));
+    app.querySelectorAll('[data-lascia]:not([disabled])').forEach(c => c.addEventListener('click', () => prendi(nuova, c.dataset.lascia), { once: true }));
+    $('#ann')?.addEventListener('click', dopo, { once: true });
+  };
+  disegna(); scrollTo(0, 0);
 }
 /** Quello che Borsone e Dado truccato danno subito e all'inizio di ogni mappa. */
 function scorta(id) { if (id === 'borsone') { run.borsa.pozione++; run.borsa.revive++; } if (id === 'dado') run.cambi = (run.cambi || 0) + 1; }
@@ -624,7 +640,7 @@ function evento() {
   const id = EVENTI[o.e] ? o.e : 'zaino', x = EVENTI[id], d = o.d || {}, val = v => typeof v === 'function' ? v(d) : v;
   if (d.set) segnaSet([d.set], 1);
   app.innerHTML = `${testata(x.nome, esc(luogo(run.mappa)[0]))}<div class="centro larga"><div class="figura">${val(x.fig)}</div><p class="annuncio">${esc(val(x.testo))}</p>
-    <div class="bivi">${x.scelte.map((c, i) => { const si = !c.se || c.se(); return `<button data-ev="${i}" ${si ? '' : 'disabled'}><b>${c.t}</b><small>${si ? c.d : c.no}</small></button>`; }).join('')}</div></div>`;
+    <div class="bivi">${x.scelte.map((c, i) => { const si = !c.se || c.se(); return `<button data-ev="${i}" ${si ? '' : 'disabled'}><b>${c.t}</b><small>${si ? c.d + (c.reliquia && piene() ? ` Ne hai già ${run.reliquie.length}: potrai sostituirne una.` : '') : c.no}</small></button>`; }).join('')}</div></div>`;
   scrollTo(0, 0);
   app.querySelectorAll('[data-ev]').forEach(b => b.addEventListener('click', () => {
     const c = x.scelte[+b.dataset.ev];

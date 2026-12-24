@@ -1,7 +1,7 @@
 // Lancia tutte le prove, due alla volta, e finisce con un errore se una non passa. Uso: node prove/tutte.mjs [veloci]
 import { spawn } from 'child_process';
 import path from 'path';
-const VELOCI = [['dati.mjs'], ['reliquie.mjs'], ['pagine.mjs'], ['lotte.mjs', '8'], ['obiettivi.mjs']];
+const VELOCI = [['dati.mjs'], ['reliquie.mjs'], ['limite.mjs'], ['pagine.mjs'], ['lotte.mjs', '8'], ['obiettivi.mjs']];
 const ALTRE = [
   ['eventi.mjs'], ['draft.mjs'], ['scalata.mjs', 'normale', '3'], ['scalata.mjs', 'difficile', '3'], ['scalata.mjs', 'facile', '2'],
   ['online.mjs', 'draft'], ['online.mjs', 'metro'], ['online.mjs', 'coop', { FACILE: '1' }], ['online.mjs', 'draft', { PONTE: '1', REGOLE: 'doppio,tera,mega' }],
