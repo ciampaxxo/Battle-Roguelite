@@ -33,3 +33,4 @@ s = s.replace(META, `<meta name="versione" content="${numero}" data-del="${data}
 fs.writeFileSync('index.html', s);
 fs.writeFileSync('sw.js', sw(numero, { 'index.html': sha(s), ...file }));
 console.log(`v${numero} del ${data}: ${INSIEME.length + 1} file sempre salvati (${(INSIEME.reduce((t, f) => t + fs.statSync(f).size, 0) / 1e6).toFixed(1)} MB), ${nomi.length} sprite a richiesta`);
+if (!uguale && !leggi('novita.js').includes(`v: '${numero}'`)) console.log(`Se c'è qualcosa da raccontare a chi gioca, aggiungi la v${numero} in novita.js e rilancia.`);

@@ -3,6 +3,7 @@ import { Battle, Dex, Teams, toID } from './engine/showdown.js';
 import { MISURE, ICONE } from './engine/sprite.js';
 import { creaCampo } from './campo.js';
 import { suoni, regola, musica, zitto } from './suoni.js';
+import { scheda, daRichiesta, ascoltaSchede, chiudiScheda, suggerimento } from './schede.js';
 
 export const FORMATO = 'gen9roguelitesingles', CHIAVE_RAPIDA = 'scalata-rapida';
 export const gen = Teams.getGenerator('gen9randombattle');
@@ -92,7 +93,7 @@ export const testataCon = (sfondo, titolo, sotto = '', dentro = '') => {
 export const TOCCO = 'role="button" tabindex="0"';      // schede da toccare: si usano anche da tastiera
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]')) { e.preventDefault(); e.target.click(); } });
 const SIGLE = [['hp', 'PS'], ['atk', 'Att'], ['def', 'Dif'], ['spa', 'AtS'], ['spd', 'DiS'], ['spe', 'Vel']];
-const STAT_BREVI = { ...Object.fromEntries(SIGLE), accuracy: 'Prec', evasion: 'Elus' };
+export const STAT_BREVI = { ...Object.fromEntries(SIGLE), accuracy: 'Prec', evasion: 'Elus' };
 /** Statistiche come barrette. max: valore che riempie la barra (160 per le basi, 450 per quelle al livello 100). */
 export const statHTML = (v, max = 160) => `<div class="stats">${SIGLE.map(([k, n]) => { const q = Math.min(1, v[k] / max); return `<span class="${q < .35 ? 'q1' : q < .52 ? 'q2' : q < .7 ? 'q3' : 'q4'}"><small>${n}</small><b>${v[k]}</b><i style="--q:${Math.round(q * 100)}%"></i></span>`; }).join('')}</div>`;
 export const barraPS = q => `<span class="barra"><i class="${q < .25 ? 'b' : q < .5 ? 'm' : ''}" style="width:${Math.round(q * 100)}%"></i></span>`;
@@ -365,19 +366,22 @@ export const lato = id => id.startsWith('p1') ? 'mio' : 'nem';
 export const REAZIONI = ['Bel colpo!', 'Che sfortuna!', 'Ben giocata!', 'Non ci credo!', 'Ci penso un attimo', 'Che bella sfida!'];
 /** Nome del posto vuoto quando in doppio si ha un Pokémon solo. */
 export const VUOTO = '-';
-/** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa, musica, reagisci, amico (in cooperativa, chi lotta dalla stessa parte) } */
+/** Dove premere sul campo per aprire la scheda di chi c'è: le stesse aree di Showdown, su una scena di 640x360. */
+const AREE = [['suo 0', 390, 90, 100, 100], ['mio 0', 130, 200, 120, 160], ['suo 1', 290, 85, 100, 100], ['mio 1', 250, 200, 150, 160]];
+const aree = info => AREE.map(([k, x, y, l, a]) => `<div class="tocca" data-info="campo ${k}" ${TOCCO} aria-label="Dettagli ${k.startsWith('mio') ? 'del tuo Pokémon' : 'del Pokémon avversario'}${info.doppio ? k.endsWith('0') ? ', primo posto' : ', secondo posto' : ''}" ${k.endsWith('1') && !info.doppio ? 'hidden' : ''} style="left:${x / 6.4}%;top:${y / 3.6}%;width:${l / 6.4}%;height:${a / 3.6}%"></div>`).join('');
+/** Schermata di lotta: chi guarda è sempre p1. info: { ritratto, titolo, sotto, nome, selvatico, quanti, sfondo, intro, resa, musica, reagisci, amico (in cooperativa, chi lotta dalla stessa parte), schede (che cosa si sa in partenza dei Pokémon avversari: vedi schede.js) } */
 export function apriLotta(info) {
   let rapida = localStorage.getItem(CHIAVE_RAPIDA) === '1';
   luce(info.sfondo); app.className = 'p-lotta';
   app.innerHTML = `
     <div class="sfida">${info.ritratto ? ritratto(info.ritratto) : ''}<div class="chi"><b>${esc(info.titolo)}</b><span class="mu">${esc(info.sotto)}</span></div>
       <div class="balls" id="contaNem"></div><button id="audio" class="lieve"></button><button id="rapida" class="lieve"></button></div>
-    <div class="arena"><div class="campo"><div class="battle" id="campo"></div><div class="detto mio" hidden></div><div class="detto suo" hidden></div></div>
+    <div class="arena"><div class="campo"><div class="battle" id="campo"></div>${aree(info)}<div class="detto mio" hidden></div><div class="detto suo" hidden></div></div>
     <div class="log" id="log" role="log"></div></div>
     <div id="comandi"></div>${info.reagisci ? `<div class="frasi" role="group" aria-label="Frasi per ${esc(info.amico || info.nome)}">${REAZIONI.map((t, i) => `<button data-frase="${i}">${t}</button>`).join('')}</div>` : ''}`;
   const logEl = $('#log'), box = $('#comandi');
   const scrivi = (t, cls = '') => { const p = document.createElement('p'); p.innerHTML = t; if (cls) p.className = cls; logEl.append(p); logEl.scrollTop = logEl.scrollHeight; };
-  scrivi(info.intro);
+  scrivi(info.intro); if (suggerimento()) scrivi(suggerimento(), 't');
   let koNem = 0;
   const contaNemici = () => { $('#contaNem').innerHTML = info.selvatico ? '' : [...Array(info.quanti)].map((_, i) => `<span class="${i < info.quanti - koNem ? '' : 'ko'}">${BALL}</span>`).join(''); };
   contaNemici();
@@ -429,6 +433,23 @@ export function apriLotta(info) {
     return t;
   }
   const campo = VELOCE ? { mostra: async righe => righe.forEach(alTesto), chiudi() {}, velocita() {} } : creaCampo({ cornice: $('#campo'), sfondo: info.sfondo, nome: traduci, tipi: TIPI, alTesto, veloce: rapida });
+  // schede dei Pokémon: i propri dalla richiesta di Showdown, tutto il resto da ciò che la scena ha già mostrato
+  let richiesta = null, fresca = false;
+  ascoltaSchede(chiave => {
+    const inScena = p => miei.some(x => x !== p && x.ident === p.ident) ? null : vista?.findCorrespondingPokemon(p) || { moveTrack: [] };      // con due compagni uguali non si sa a chi si riferiscono i PP usati
+    const [dove, di, n] = chiave.split(' '), vista = campo.vista, miei = richiesta?.side.pokemon.map(daRichiesta), dati = { vista, info: info.schede || {}, fresca, miei };
+    if (dove === 'squadra') {
+      const p = miei?.[di]; if (!p) return '';
+      const vivo = vista && p.active ? vista.nearSide.active[di] : null; p.scena = inScena(p);
+      return scheda({ ...dati, p, vivo });
+    }
+    const vivo = vista?.[di === 'mio' ? 'nearSide' : 'farSide'].active[n]; if (!vivo || vivo.name === VUOTO) return '';
+    if (di !== 'mio') return scheda({ ...dati, vivo });
+    // mentre il turno si svolge la richiesta è ancora quella di prima: il Pokémon si cerca per nome, perché può essere cambiato
+    const uguali = miei?.filter(x => x.ident === vivo.ident) || [], p = fresca ? miei[n] : uguali.find(x => x.maxhp === vivo.maxhp) || uguali[0];
+    if (!p) return '';
+    p.scena = inScena(p); return scheda({ ...dati, p, vivo, info: { ...dati.info, pp: fresca ? richiesta.active?.[n]?.moves : null } });
+  });
   /** Mostra una frase sul campo e nel registro: mia, oppure dell'altro giocatore. */
   const reazione = (n, mia) => {
     const t = REAZIONI[n], e = $(mia ? '.detto.mio' : '.detto.suo'); if (!t || !e) return;
@@ -446,6 +467,7 @@ export function apriLotta(info) {
 
   /** Chiede la mossa al giocatore. req è la richiesta di Showdown; per i suggerimenti nemico = { types, ability, item } e mio = miei(...). mie: in cooperativa, quali Pokémon della squadra comanda chi sceglie. */
   const chiedi = async (req, nemico, mio, mie) => {
+    richiesta = req; fresca = true;
     const n = (req.forceSwitch || req.active).length;
     if (n === 1) return chiediUno(req, nemico, mio);
     // in doppio si sceglie un Pokémon alla volta; chi è esausto passa
@@ -463,12 +485,12 @@ export function apriLotta(info) {
   /** doppio: { k: posto di chi sceglie, fatte: scelte già fatte in questo turno, indietro: si può tornare alla scelta prima }. */
   const chiediUno = (req, nemico, mio, doppio) => new Promise(ok => {
     const k = doppio?.k || 0, usato = x => !!doppio?.fatte.some(f => f.endsWith(' ' + x));
-    const scegli = v => { box.innerHTML = ''; ok(v); };
+    const scegli = v => { chiudiScheda(); box.innerHTML = ''; ok(v); };
     const squadra = req.side.pokemon.map((p, i) => {
       const [ps, max] = p.condition.split(' ')[0].split('/').map(Number), ko = p.condition.endsWith('fnt'), det = p.details.split(', '), lv = det.find(x => /^L\d/.test(x));
       return { i, ko, mio: !doppio?.mie || doppio.mie[i], finto: p.ident.endsWith(': ' + VUOTO), entra: usato('switch ' + (i + 1)) || !!doppio?.fatte.includes('switch ' + (i + 1)), attivo: p.active, nome: nomeDa(p.ident), specie: det[0], pct: ko ? 0 : Math.round(ps / max * 100), lv: lv ? lv.slice(1) : 100 };
     });
-    const elenco = forzato => `<div class="squadra">${squadra.filter(p => !p.finto && p.mio).map(p => `<button data-sw="${p.i + 1}" ${p.ko || p.attivo || p.entra ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.entra ? 'Sta entrando' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button>`).join('')}</div>${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
+    const elenco = forzato => `<div class="squadra">${squadra.filter(p => !p.finto && p.mio).map(p => `<div class="posto" data-info="squadra ${p.i}"><button data-sw="${p.i + 1}" ${p.ko || p.attivo || p.entra ? 'disabled' : ''}>${iconaPoke(p.specie)}<span class="chi"><b>${esc(p.nome)}</b><small>${p.attivo ? 'In campo' : p.entra ? 'Sta entrando' : p.ko ? 'KO' : 'Lv ' + p.lv + ' · ' + p.pct + '%'}</small>${barraPS(p.pct / 100)}</span><span class="tt">${Dex.species.get(p.specie).types.map(tipoIco).join('')}</span></button></div>`).join('')}</div>${suggerimento() ? `<p class="mu">${suggerimento()}</p>` : ''}${forzato ? '' : '<div class="piede"><button id="annulla">Indietro</button></div>'}`;
     const collega = () => box.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => scegli('switch ' + b.dataset.sw)));
     const torna = doppio?.indietro ? '<button id="indietro">Indietro</button>' : '', ascoltaTorna = () => $('#indietro')?.addEventListener('click', () => scegli('indietro'));
     if (req.forceSwitch) { box.innerHTML = '<h2>Chi mandi in campo?</h2>' + elenco(true) + (torna && `<div class="piede">${torna}</div>`); ascoltaTorna(); return collega(); }
@@ -503,7 +525,7 @@ export function apriLotta(info) {
     const mira = (i, l, mv, tipo) => {
       const m = a.moves[i], pronta = loc => scegli(`move ${i + 1}${loc ? ' ' + loc : ''}${pot ? ' ' + pot : ''}`);
       if (l.length < 2) return pronta(l[0]?.loc);
-      box.innerHTML = `<h2>Su chi usa ${esc(nMossa(mv.id || m.id))}?</h2><div class="squadra bersagli">${l.map(b => `<button data-loc="${b.loc}">${iconaPoke(b.specie)}<span class="chi"><b>${esc(b.nome)}</b><small>${b.mio || 'Avversario'} · ${b.pct}%${b.mio ? '' : ' · ' + (prec(m.id, pot === 'zmove' || !!a.maxMoves && (pot === 'dynamax' || !a.canDynamax), b.loc - 1) || 'Sicura')}</small>${barraPS(b.pct / 100)}</span>${b.mio ? '' : badge((e => e && e !== 'normale' && [e, e])(efficaciaTesto(mv, nemici[b.loc - 1], tipo, mio?.spettri)))}</button>`).join('')}</div><div class="piede"><button id="annulla">Indietro</button></div>`;
+      box.innerHTML = `<h2>Su chi usa ${esc(nMossa(mv.id || m.id))}?</h2><div class="squadra bersagli">${l.map(b => `<button data-loc="${b.loc}" data-info="campo ${b.loc > 0 ? 'suo ' + (b.loc - 1) : 'mio ' + (-b.loc - 1)}">${iconaPoke(b.specie)}<span class="chi"><b>${esc(b.nome)}</b><small>${b.mio || 'Avversario'} · ${b.pct}%${b.mio ? '' : ' · ' + (prec(m.id, pot === 'zmove' || !!a.maxMoves && (pot === 'dynamax' || !a.canDynamax), b.loc - 1) || 'Sicura')}</small>${barraPS(b.pct / 100)}</span>${b.mio ? '' : badge((e => e && e !== 'normale' && [e, e])(efficaciaTesto(mv, nemici[b.loc - 1], tipo, mio?.spettri)))}</button>`).join('')}</div><div class="piede"><button id="annulla">Indietro</button></div>`;
       box.querySelectorAll('[data-loc]').forEach(b => b.addEventListener('click', () => pronta(+b.dataset.loc))); $('#annulla').addEventListener('click', menu);
     };
     const soloMetronomo = doppio && k === 0 && !compagno?.ko && req.active.every(x => x.moves.length === 1 && x.moves[0].id === 'metronome');
@@ -531,7 +553,7 @@ export function apriLotta(info) {
     };
     menu();
   });
-  return { scrivi, reazione, mostra: (righe, subito) => { window.diario = [...(window.diario || []), ...righe.filter(r => r.length > 1)].slice(-25); return campo.mostra(righe, subito); }, chiudi: () => { zitto(); campo.chiudi(); }, chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
+  return { scrivi, reazione, mostra: (righe, subito) => { window.diario = [...(window.diario || []), ...righe.filter(r => r.length > 1)].slice(-25); fresca = false; chiudiScheda(); return campo.mostra(righe, subito); }, chiudi: () => { zitto(); ascoltaSchede(null); campo.chiudi(); }, chiedi, attesa: t => { box.innerHTML = t ? `<p class="mu">${t}</p>` : ''; } };
 }
 // righe nuove del registro viste da un lato: PS esatti per i propri Pokémon, percentuali per gli altri
 export function righeDa(log, da, chi = 'p1') {

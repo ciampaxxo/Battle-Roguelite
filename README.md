@@ -45,6 +45,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `copertina.js`: i tre Pokémon di ogni modalità (Scalata, Draft e Online) nella pagina iniziale, scelti dalle Impostazioni tra tutte le specie ufficiali e le loro forme (`engine/pokedex.js`, generato con gli sprite di `img/sprites/pokedex/` da `tools/scarica-pokedex.mjs`).
 - `suoni.js` e `audio/`: versi dei Pokémon e musica di lotta di Pokémon Showdown (che non ha suoni per i colpi). Si regolano dalle Impostazioni.
 - `sw.js`, `manifest.webmanifest`: fanno funzionare l'app installata. Il gioco (circa 10 MB) si salva alla prima apertura; sprite e suoni man mano che servono, o tutti insieme dalle Impostazioni. Con la connessione si apre sempre l'ultima versione, senza connessione quella salvata. Su `localhost` sono spenti: per provarli aprire `127.0.0.1`.
+- `novita.js`: che cosa è cambiato a ogni versione. La finestra si apre da sola la prima volta dopo un aggiornamento, solo a chi ha già giocato, e si rilegge dalle Impostazioni. A ogni pubblicazione con qualcosa da raccontare si aggiunge una voce in cima.
 - `errori.js`: se qualcosa si blocca mostra una barra con i dettagli da copiare (versione, dispositivo, punto della partita, errori e ultime righe di lotta, senza nomi). `index.html` raccoglie gli errori già prima che il gioco sia caricato.
 - `gioco.js`: modalità Scalata (roguelite).
 - `linee.js`: stadi base, evoluzioni e livelli a cui avvengono.
@@ -53,6 +54,7 @@ poi apri l'indirizzo che compare. Con `?veloce` nell'indirizzo le animazioni del
 - `rete.js`: collegamento diretto tra due browser (WebRTC); il servizio pubblico PeerJS serve solo a farli incontrare. Chi ospita tiene la stanza aperta e un copione dei messaggi che servono a rimettere in pari chi rientra. La partita è salvata nel suo browser: draft, punteggio, seme e scelte della lotta, che rigiocate la ricostruiscono identica. Chi entra continua a provare da solo finché l'altro non risponde: sul telefono la pagina di chi ospita va in pausa quando passa a un'altra app (per esempio per mandare il link), e il collegamento parte appena torna.
 - `strumenti.js`: dà un voto agli strumenti in base a mosse, abilità, statistiche, debolezze e regole attive; la draft propone solo quelli utili, più la megapietra e un Cristallo Z adatto se quelle regole sono attive.
 - `comune.js`: dati, grafica, IA e schermata di lotta usati dalle due modalità. I pulsanti delle mosse mostrano la precisione del momento (con meteo, statistiche modificate, abilità e strumento propri; quelli avversari non si svelano) e la percentuale degli effetti contro chi si ha davanti: conta tipi, stati, sostituto, campo e meteo, più abilità e strumento propri.
+- `schede.js`: schede dei Pokémon in lotta (dito tenuto, mouse sopra, tasto destro o tasto Menu). I propri: statistiche, aumenti, abilità, strumento, mosse e PP, anche in panchina. Gli avversari: Velocità possibile, aumenti e solo ciò che si è già visto. I calcoli sono quelli dei riquadri di Showdown (`Calcoli` in `engine/scena.js`).
 - `campo.js`: collega la lotta alla scena animata e traduce i testi.
 - `engine/scena.js`: animazioni di lotta di Pokémon Showdown (mosse, ingressi, KO, meteo, barriere). Si rigenera con `tools/build-scena.mjs`.
 - `engine/sprite.js` e `img/`: misure degli sprite e tutta la grafica di Pokémon Showdown. Si rigenerano con `tools/scarica-grafica.mjs`.
@@ -82,6 +84,7 @@ node tutte.mjs
 - `dati.mjs`: sintassi, versione aggiornata, immagini e nomi citati nel codice.
 - `lotte.mjs`: lotte nel motore, singole, in doppio, Metronomo e cooperativa.
 - `effetti.mjs`: gli effetti secondari delle mosse, delle abilità e degli stati succedono con la percentuale scritta nel gioco (circa 137.000 tentativi nel motore).
+- `schede.mjs`, `schede-online.mjs`: i numeri delle schede dei Pokémon confrontati con quelli del motore, i gesti su telefono e computer, e niente di segreto, anche dai due lati di una partita online.
 - `limite.mjs`: il limite di 5 reliquie e la sostituzione.
 - `reliquie.mjs`, `eventi.mjs`, `obiettivi.mjs`: ogni reliquia, ogni scelta degli eventi, ogni obiettivo con il suo premio.
 - `scalata.mjs [difficoltà] [partite] [secondi]`: scalate intere; serve anche a misurare la difficoltà.

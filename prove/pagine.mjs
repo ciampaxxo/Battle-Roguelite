@@ -38,5 +38,14 @@ await prova('pagine', async ({ base, apri, contesto, ascolta, male, foto }) => {
     // un file che non arriva: niente schermata ferma sul caricamento
     const q = await c.newPage(); await q.route(/gioco\.js/, r => r.abort()); await q.goto(base); await q.waitForFunction(() => /Riprova/.test(document.querySelector('.carica')?.textContent), null, { timeout: 8000 }).catch(() => male('se un file non si carica il gioco resta fermo senza dirlo'));
   };
-  await Promise.all([giro('telefono', { width: 390, height: 844 }), giro('computer', { width: 1366, height: 768 }), progressi(), errori()]);
+  // le novità: chi arriva ora non le vede, chi ha già giocato sì, una volta sola; saltando qualche versione si vedono tutte quelle perse
+  const novita = async () => {
+    const apre = async (p, testo) => { await p.goto(base); await p.waitForSelector('#m-rogue'); await p.waitForTimeout(150); const t = await p.evaluate(() => document.querySelector('dialog.novita[open]')?.innerText || ''); vero(testo ? testo.every(x => t.includes(x)) : !t, `novità: ${testo ? 'manca ' + testo.filter(x => !t.includes(x)) : 'compaiono senza motivo'} in "${t.slice(0, 200)}"`); };
+    const [a, b, c] = await Promise.all([apri({}, { novita: true }), apri(memoria, { novita: true, viewport: { width: 390, height: 844 } }), apri(memoria, { novita: true })]), v = '1.32';
+    await apre(a); await apre(a);
+    await apre(b, ['Novità della versione', 'Ho capito']); await rotte(b, 'novità'); await foto(b, 'novita'); await b.click('#capito'); vero(!await b.$('dialog.novita'), 'la finestra delle novità non si chiude'); await apre(b);
+    await b.click('#impost'); await b.click('#novita'); await b.click('.novita summary'); await rotte(b, 'novità vecchie'); await foto(b, 'novita-tutte'); await b.keyboard.press('Escape'); vero(!await b.$('dialog.novita'), 'le novità non si chiudono con Esc');
+    await c.goto(base); await c.evaluate(() => { localStorage.novita = '1.28'; }); await apre(c, ['Che cosa è cambiato', 'Versione ' + v, 'Versione 1.29', 'Versioni precedenti']); vero(!/Versione 1\.28/.test(await c.evaluate(() => { const d = document.querySelector('.novita').cloneNode(true); d.querySelector('details').remove(); return d.textContent; })), 'tra le novità ce n\'è una già vista'); await foto(c, 'novita-saltate');
+  };
+  await Promise.all([novita(), giro('telefono', { width: 390, height: 844 }), giro('computer', { width: 1366, height: 768 }), progressi(), errori()]);
 });

@@ -23,6 +23,10 @@ cita(/["'(`](img\/[^"'`)$]+\.(?:png|gif|jpg|svg))/g, x => x); cita(/\britratto\(
 for (const x of [...lista('RITRATTI'), ...lista('CLASSI')]) if (!ci(`img/sprites/trainers/${x}.png`)) male.push(`manca il ritratto ${x}`);
 for (const x of lista('ICONE_PNG')) if (!ci(`img/sprites/itemicons/${x}.png`)) male.push(`manca l'icona ${x}`);
 for (const x of lista('SFONDI')) if (!ci(`img/sprites/gen6bgs/bg-${x}.jpg`)) male.push(`manca lo sfondo ${x}`);
+// novità: dalla più recente, mai più avanti del gioco, con icone che esistono
+const novita = [...codice['novita.js'].matchAll(/\{ v: '([\d.]+)'/g)].map(m => m[1]), num = v => { const [a, b] = v.split('.').map(Number); return a * 1e4 + b; }, ora = /<meta name="versione" content="([^"]*)"/.exec(html)[1];
+if (!novita.length || novita.some((v, i) => num(v) > num(novita[i - 1] || ora))) male.push(`novita.js: versioni fuori ordine o più avanti della ${ora}: ${novita.join(', ')}`);
+const { Dex } = await import('../engine/showdown.js'); for (const m of codice['novita.js'].split('const CHIAVE')[0].matchAll(/\['([^']+)', '(?:[^'\\]|\\.)+', '/g)) if (!Dex.items.get(m[1]).exists && !ci(`img/sprites/itemicons/${m[1].toLowerCase().replace(/ /g, '-')}.png`)) male.push(`novita.js: manca l'icona ${m[1]}`);
 // reliquie e obiettivi citati per nome
 const ob = OBIETTIVI.map(o => o.id), usati = new Set([...codice['gioco.js'].matchAll(/\bha\('(\w+)'\)/g)].map(m => m[1]));
 if (new Set(ob).size !== ob.length) male.push('due obiettivi con lo stesso nome');

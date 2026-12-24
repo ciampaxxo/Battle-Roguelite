@@ -397,7 +397,7 @@ async function lottaDraft({ regole, squadre, nomi, ritr, sotto, sfondo, rete, va
   if (ripresa) { ripresa.seme ??= battle.prngSeed; salva(); }
   battle.setPlayer('p1', { name: 'G1', team: squadre[0] });
   battle.setPlayer('p2', { name: 'G2', team: squadre[1] });
-  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, sfondo, resa: true, intro: `${esc(nomi[g])} ${padroni ? 'vi' : 'ti'} sfida!`, musica: brano });
+  const info = g => ({ ritratto: ritr?.[g], titolo: nomi[g], sotto, nome: nomi[g], quanti: squadre[g].length, doppio: !!(regole.doppio || regole.metro), schede: { ev84: !!regole.metro, abilNote: !!(regole.abil || regole.metro), tera: !!regole.tera }, sfondo, resa: true, intro: `${esc(nomi[g])} ${padroni ? 'vi' : 'ti'} sfida!`, musica: brano });
   rete?.invia({ t: 'lotta', info: padroni ? { ...info(1), amico: amici[0] } : info(0) });
   const campo = campoAttivo = apriLotta({ ...info(1), amico: amici?.[1], reagisci: rete && (n => rete.avvisa({ t: 'reazione', n })) });
   // si suggerisce l'efficacia solo dai tipi visibili: abilità e strumenti dell'avversario restano nascosti

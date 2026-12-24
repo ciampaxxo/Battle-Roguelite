@@ -22,7 +22,8 @@ export { Battle, Pokemon } from './battle.ts';
 export { BattleScene, PokemonSprite, BattleOtherAnims, BattleStatusAnims } from './battle-animations.ts';
 export { BattleMoveAnims } from './battle-animations-moves.ts';
 export { BattleSound } from './battle-sound.ts';
-export { Dex } from './battle-dex.ts';`,
+export { Dex } from './battle-dex.ts';
+export { BattleTooltips as Calcoli } from './battle-tooltips.ts'; // statistiche modificate e Velocità possibile`,
     resolveDir: src, loader: 'ts',
   },
   outfile: 'engine/scena.js', bundle: true, format: 'esm', platform: 'browser', target: 'es2020', minify: true, define: { global: 'window' },
@@ -30,7 +31,7 @@ export { Dex } from './battle-dex.ts';`,
   banner: { js: '/* Motore grafico delle lotte di Pokémon Showdown (Guangcong Luo e collaboratori): MIT, animazioni CC0. Include jQuery 2.2.4 (MIT). Vedi LICENZE.md */' },
   plugins: [{ name: 'scalata', setup(b) {
     b.onResolve({ filter: /^\.\/prima$/ }, () => ({ path: 'prima', namespace: 'finto' }));
-    b.onResolve({ filter: /\/(client-main|battle-tooltips|battle-teams|battle-sound)(\.ts)?$/ }, a => ({ path: path.basename(a.path, '.ts'), namespace: 'finto' }));
+    b.onResolve({ filter: /\/(client-main|battle-tooltips|battle-teams|battle-sound)(\.ts)?$/ }, a => a.importer.startsWith(src) ? { path: path.basename(a.path, '.ts'), namespace: 'finto' } : undefined);      // chi le chiede da qui ha quelle vere
     // percorsi locali: sprite in img/sprites/, effetti in img/fx/
     const cambia = (file, coppie) => b.onLoad({ filter: new RegExp(file + '\\.ts$') }, () => {
       let t = fs.readFileSync(path.join(src, file + '.ts'), 'utf8');
@@ -40,6 +41,7 @@ export { Dex } from './battle-dex.ts';`,
     cambia('battle-dex', [[/resourcePrefix = \(\(\) => \{[\s\S]*?\}\)\(\);/, "resourcePrefix = 'img/';"], [/fxPrefix = \(\(\) => \{[\s\S]*?\}\)\(\);/, "fxPrefix = 'img/fx/';"]]);
     // gli sfondi lampo di alcune mosse (Forza Lunare, Dragobolide…) sono scritti con l'indirizzo completo del sito
     cambia('battle-animations-moves', [[/https:\/\/\$\{Config\.routes\.client\}\//g, 'img/']]);
+    cambia('battle-tooltips', [[/export class BattleStatGuesser[\s\S]*$/, '']]);      // indovina i set: qui non serve
     cambia('battle-animations', [[/if \(!window\.Dex \|\| !Dex\.resourcePrefix\) return;/, '']]);
     b.onLoad({ filter: /.*/, namespace: 'finto' }, a => ({ contents: a.path === 'prima' ? "import $ from 'jquery'; window.$ = window.jQuery = $;" : VUOTI[a.path], loader: 'js', resolveDir: path.resolve(moduli, '..') }));
   } }],

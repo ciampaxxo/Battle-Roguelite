@@ -93,6 +93,7 @@ export function creaCampo({ cornice, sfondo, nome, tipi, alTesto, veloce }) {
   const velocita = v => { vista.messageFadeTime = v ? 60 : 160;      /* sotto 50 la scena usa animazioni generiche al posto di quelle delle mosse */ vista.messageShownTime = v ? 1 : 120; scena.updateAcceleration(); };
   velocita(veloce);
   return {
+    vista,
     velocita,
     /** subito: niente animazioni, si arriva dritti all'ultima riga (serve a chi rientra in una lotta già iniziata). */
     mostra: (righe, subito) => new Promise(ok => {

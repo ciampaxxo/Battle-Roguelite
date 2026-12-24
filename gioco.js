@@ -705,7 +705,7 @@ async function lotta(nodo) {
   const campo = apriLotta({
     ritratto: avv.info.sprite, titolo: avv.info.selvatico ? NODI[tipo][1] : avv.info.titolo + ' ' + avv.info.nome, sotto: luogo(run.mappa)[0],
     musica: tipo === 'boss' ? run.mappa < SUPER ? 'palestra' : run.boss === 4 ? 'campione' : 'superquattro' : ['elite', 'sfida', 'leggendario'].includes(tipo) ? 'rivale' : 'allenatore',
-    nome: avv.info.nome, selvatico: avv.info.selvatico, quanti: avv.team.length, sfondo: tipo === 'boss' && run.mappa < SUPER ? 'leaderwallace' : sfondoMappa(),
+    nome: avv.info.nome, selvatico: avv.info.selvatico, quanti: avv.team.length, doppio: run.doppio, schede: { ev84: true, lentiDa: GRADI[3], abilNote: true, tera: true, scatto: ha('scatto') }, sfondo: tipo === 'boss' && run.mappa < SUPER ? 'leaderwallace' : sfondoMappa(),
     intro: avv.info.selvatico ? avv.team[1] ? `Appaiono ${esc(avv.team[0].name)}${avv.team[0].shiny ? ' <b>shiny</b>' : ''} e ${esc(avv.team[1].name)} selvatici!` : `Appare un ${esc(avv.team[0].name)} selvatico${avv.team[0].shiny ? ', ed è <b>shiny</b>' : ''}!` : `${esc(avv.info.titolo)} ${esc(avv.info.nome)} ti sfida!`,
   });
   const { scrivi } = campo;

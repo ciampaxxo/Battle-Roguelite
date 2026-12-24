@@ -37,9 +37,10 @@ export async function prova(nome, fn) {
     p.on('console', m => m.type() === 'error' && !/ERR_|WebSocket|PeerJS|peerjs|Failed to load resource/i.test(m.text()) && male(`${chi} ${m.text().slice(0, 300)}`));
     return p;
   };
-  const contesto = async (memoria = {}, opz = {}) => {
+  const contesto = async (memoria = {}, { novita, ...opz } = {}) => {      // novita: lascia comparire la finestra delle novità
     const c = await b.newContext({ viewport: { width: 412, height: 900 }, ...opz });
-    await c.addInitScript(m => { for (const [k, v] of Object.entries(m)) if (localStorage[k] === undefined) localStorage[k] = JSON.stringify(v); }, memoria); return c;
+    await c.addInitScript(m => { for (const [k, v] of Object.entries(m)) if (localStorage[k] === undefined) localStorage[k] = JSON.stringify(v); }, memoria);
+    if (!novita) await c.addInitScript(() => { localStorage.novita ??= '9999.0'; }); return c;
   };
   const apri = async (memoria, opz, chi) => ascolta(await (await contesto(memoria, opz)).newPage(), chi);
   const foto = async (p, n) => { fs.mkdirSync(FOTO, { recursive: true }); await p.screenshot({ path: path.join(FOTO, n + '.png') }).catch(() => {}); };

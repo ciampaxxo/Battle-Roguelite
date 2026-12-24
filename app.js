@@ -4,6 +4,7 @@ import { suoni, regola, verso } from './suoni.js';
 import { esportaProgressi, leggiProgressi, applicaProgressi, riassunto } from './salvataggio.js';
 import { sezioneCopertina, ascoltaCopertina } from './copertina.js';
 import { copiaDettagli } from './errori.js';
+import { mostraNovita } from './novita.js';
 import { $, app, esc, toast, testataCon, CHIAVE_RAPIDA } from './comune.js';
 
 const META = document.querySelector('meta[name=versione]');
@@ -123,7 +124,7 @@ export function impostazioni() {
       <section><h2 id="anim">Animazioni di lotta</h2><div class="schede" role="group" aria-labelledby="anim"><button data-rap="0" aria-pressed="${!rapida}">Normali</button><button data-rap="1" aria-pressed="${rapida}">Veloci</button></div></section>
       <section><h2>Partite online</h2><p>Se le vostre reti bloccano il collegamento diretto, la partita passa cifrata da un server pubblico.</p><p class="mu" id="esitoponte" role="status">Controlla che da qui sia raggiungibile.</p><div class="riga"><button id="provaponte">Prova il ponte</button></div></section>
       <section><h2>Segnala un problema</h2><p>Copia i dettagli e mandali a chi sviluppa il gioco: versione, dispositivo, punto della partita ed errori recenti. I nomi dei giocatori non ci sono.</p><div class="riga"><button id="dettagli">Copia i dettagli</button></div></section>
-      <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}</div></section>
+      <section><h2>Versione</h2><p>Battle Roguelite <b id="versione">v${VERSIONE}</b>, pubblicata il ${META.dataset.del}.</p><p class="mu">${uscita ? `È uscita la v${esc(uscita)}.` : 'Il gioco si aggiorna da solo quando lo apri con la connessione.'}</p><div class="riga">${uscita ? '<button class="pri" id="aggiorna">Aggiorna</button>' : '<button id="controlla">Cerca aggiornamenti</button>'}<button id="novita">Che cosa è cambiato</button></div></section>
     </div>`;
   $('#attivi').addEventListener('change', e => regola({ attivi: e.target.checked }));
   $('#v-musica').addEventListener('input', e => regola({ musica: e.target.value / 100 }));
@@ -137,6 +138,7 @@ export function impostazioni() {
   };
   $('#p-carica').addEventListener('click', () => carica($('#p-testo').value));
   $('#p-apri').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) carica(f.size < 5e6 ? await f.text() : ''); });
+  $('#novita').addEventListener('click', () => mostraNovita(VERSIONE));
   $('#dettagli').addEventListener('click', async () => { if (await copiaDettagli()) toast('Dettagli copiati'); });
   $('#provaponte').addEventListener('click', async e => {
     const b = e.currentTarget, p = $('#esitoponte'); b.disabled = true; p.textContent = 'Provo i server…';

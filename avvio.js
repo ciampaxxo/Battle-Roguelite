@@ -5,6 +5,7 @@ import { homeDraft, homeOnline, entraDaLink } from './draft.js';
 import './errori.js';
 import { copertina, spriteCopertina } from './copertina.js';
 import { VERSIONE, strisciaApp, ascoltaApp, impostazioni } from './app.js';
+import { novitaDaVedere } from './novita.js';
 
 function scegliModalita() {
   history.replaceState(null, '', location.pathname + location.search.replace(/[?&]stanza=[^&]*/, ''));
@@ -21,7 +22,7 @@ function scegliModalita() {
   $('#m-rogue').addEventListener('click', home);
   $('#m-draft').addEventListener('click', homeDraft);
   $('#m-online').addEventListener('click', () => homeOnline());
-  $('#impost').addEventListener('click', impostazioni); ascoltaApp();
+  $('#impost').addEventListener('click', impostazioni); ascoltaApp(); novitaDaVedere(VERSIONE);
 }
 addEventListener('modalita', scegliModalita);
 const stanza = new URLSearchParams(location.search).get('stanza');
