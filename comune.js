@@ -542,7 +542,7 @@ export function apriLotta(info) {
         return `<button data-mv="${i + 1}" style="--t:${col}" ${no ? 'disabled' : ''} title="${esc((TIPI[tipo] || [tipo])[0] + '. ' + dMossa(mv.id))}">${tipoIco(tipo)}<span class="chi"><b>${esc(nome)}</b><small class="dati"><span>${base.category === 'Status' ? 'Stato' : (base.category === 'Physical' ? 'Fisico ' : 'Speciale ') + (forza || 'variabile')}</span>${prec(m.id, z || max?.[i])}<span>PP ${m.pp ?? '-'}/${m.maxpp ?? '-'}</span>${doppio && AMPIEZZA[bers] && base.category !== 'Status' ? `<span>${AMPIEZZA[bers]}</span>` : ''}</small>${z || max?.[i] ? '' : testoEffetti(mio?.effetti?.[m.id] || effettiMossa(m.id)).map(t => `<small class="eff${t.startsWith('0%') ? ' nullo' : ''}">${t}</small>`).join('')}</span>${badge(ef)}</button>`; }).join('')}</div>
         <div class="riga azioni">
           ${soloMetronomo ? '<button id="tutti" class="pri">Metronomo con tutti e due</button>' : ''}
-          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra && p.mio) ? 'disabled' : ''}>Cambia Pokémon</button>
+          <button id="cambia" ${trap || !squadra.some(p => !p.ko && !p.attivo && !p.entra && p.mio) ? 'disabled' : ''}>Cambia<span class="in-piedi"> Pokémon</span></button>
           ${POT.map(([id, , n]) => `<button data-pot="${id}" aria-pressed="${pot === id}" class="${pot === id ? 'pri' : ''}">${n}</button>`).join('')}
           ${torna}${info.resa ? '<button id="resa">Arrenditi</button>' : ''}
         </div>`;

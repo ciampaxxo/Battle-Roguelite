@@ -456,7 +456,7 @@ const BREVI = { selvatico: 'Selvatico', allenatore: 'Allenatore', elite: 'Espert
 function mappa() {
   if (!run.grafo) { run.grafo = conSeme('mappa', () => generaGrafo(run.mappa)); salvaRun(); }
   const g = run.grafo, L = g.strati.length, U = L + .72, prossimi = raggiungibili(), volo = voli(), partenza = run.strato < 0;
-  // posizioni in percentuale: la mappa riempie lo spazio che c'è
+  // posizioni in percentuale: la mappa riempie lo spazio che c'è. Si sale dal basso; con il telefono in orizzontale il foglio di stile la gira, e si va da sinistra a destra
   const y = (s, i = 0) => (.58 + L - 1 - s + ((Math.abs(g.strati[s][i].dy || 0) < 1 && g.strati[s][i].dy) || 0)) / U * 100, x = (s, i) => (i + 0.5) / g.strati[s].length * 100 + (g.strati[s][i].dx || 0), y0 = (U - .2) / U * 100;
   const via = (x1, y1, x2, y2, c) => `<path d="M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}" class="${c}"/>`;
   const strade = (partenza ? g.strati[0].map((_, i) => via(50, y0, x(0, i), y(0, i), 'ora')) : [via(50, y0, x(0, run.percorso[0]), y(0, run.percorso[0]), 'fatto')])
@@ -464,19 +464,19 @@ function mappa() {
   const nodi = g.strati.flatMap((fila, s) => fila.map((n, i) => {
     const inf = infoNodo(n), vis = run.percorso?.[s] === i && s <= run.strato, qui = s === run.strato + 1 && prossimi.includes(i), vola = s === run.strato + 1 && volo.includes(i), boss = n.tipo === 'boss';
     const nome = boss ? (run.mappa >= SUPER ? LEGA[n.boss] : capoDi(run.mappa)).nome : BREVI[n.tipo];
-    return `<button class="mnodo t-${TONO[n.tipo]} ${boss ? run.mappa === SUPER ? 'mlega' : 'mboss' : ''} ${vis ? 'vis' : ''} ${qui ? 'qui' : ''} ${vola ? 'vola' : ''} ${s <= run.strato && !vis ? 'perso' : ''}" style="left:${x(s, i)}%;top:${y(s, i)}%" ${qui ? `data-n="${i}"` : vola ? `data-v="${i}"` : ''} data-s="${s}" data-j="${i}" data-tipo="${n.tipo}" aria-label="${esc(inf.nome + '. ' + inf.desc)}"><span class="tondo">${inf.ic}</span>${qui || vola || boss ? `<span class="mnome">${inf.tipo ? tipoIco(inf.tipo) : ''}${esc(nome)}</span>` : ''}</button>`;
+    return `<button class="mnodo t-${TONO[n.tipo]} ${boss ? run.mappa === SUPER ? 'mlega' : 'mboss' : ''} ${vis ? 'vis' : ''} ${qui ? 'qui' : ''} ${vola ? 'vola' : ''} ${s <= run.strato && !vis ? 'perso' : ''}" style="--x:${x(s, i)}%;--y:${y(s, i)}%" ${qui ? `data-n="${i}"` : vola ? `data-v="${i}"` : ''} data-s="${s}" data-j="${i}" data-tipo="${n.tipo}" aria-label="${esc(inf.nome + '. ' + inf.desc)}"><span class="tondo">${inf.ic}</span>${qui || vola || boss ? `<span class="mnome">${inf.tipo ? tipoIco(inf.tipo) : ''}${esc(nome)}</span>` : ''}</button>`;
   })).join('');
   const med = `<div class="medaglie">${[...Array(8).keys()].map(i => `<img src="img/medaglie/m${i + 1}.png" alt="" class="${run.medaglie.includes(i) ? '' : 'spenta'}" title="${run.medaglie.includes(i) ? 'Medaglia di ' + capoDi(i).nome : 'Medaglia non ancora ottenuta'}">`).join('')}</div>`;
   app.innerHTML = `
     ${testata(esc(luogo(run.mappa)[0]), `Mappa ${run.mappa + 1} di ${N_MAPPE} · nemici al livello ${Math.min(100, livRif(run.mappa, run.strato + 1) + diff().lv + patto())}${run.giorno ? ` · sfida del ${dataIt(run.giorno)}` : run.diff && run.diff !== 'normale' ? ` · ${diff().nome.toLowerCase()}` : ''}`, `<button id="esci" class="ind">Menu</button>${med}`)}
-    ${run.mappa === FINALE ? `<p class="bivio">${partenza ? '<b>Da qui non si torna indietro.</b> A sinistra premi ricchi, ma dopo il Rivale arrivi dal Campione senza poterti curare. A destra ricompense normali e nessuna lotta.' : run.viaDura ? 'Via della sfida: niente cure fino al Campione.' : 'Via tranquilla: nessuna lotta prima del Campione.'}</p>` : ''}
-    <section class="mappa" style="--u:${U}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${strade.join('')}</svg>${nodi}
-      ${partenza ? `<span class="mstart" style="left:50%;top:${y0}%">${iconaPoke(run.squadra[0].set.species)}</span>` : `<span class="mstart su" style="left:${x(run.strato, run.pos)}%;top:${y(run.strato, run.pos)}%">${iconaPoke(run.squadra[0].set.species)}</span>`}
+    ${run.mappa === FINALE ? `<p class="bivio">${partenza ? '<b>Da qui non si torna indietro.</b> <span class="in-piedi">A sinistra</span><span class="sdraiato">In alto</span> premi ricchi, ma dopo il Rivale arrivi dal Campione senza poterti curare. <span class="in-piedi">A destra</span><span class="sdraiato">In basso</span> ricompense normali e nessuna lotta.' : run.viaDura ? 'Via della sfida: niente cure fino al Campione.' : 'Via tranquilla: nessuna lotta prima del Campione.'}</p>` : ''}
+    <section class="mappa" style="--u:${U}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g>${strade.join('')}</g></svg>${nodi}
+      ${partenza ? `<span class="mstart" style="--x:50%;--y:${y0}%">${iconaPoke(run.squadra[0].set.species)}</span>` : `<span class="mstart su" style="--x:${x(run.strato, run.pos)}%;--y:${y(run.strato, run.pos)}%">${iconaPoke(run.squadra[0].set.species)}</span>`}
       <div class="fumetto" id="fum" hidden></div><button class="aiuto" id="aiuto" aria-label="Che cosa trovi sulla mappa">?</button></section>
     <aside class="lato" id="lato"></aside><dialog id="finestra"></dialog>`;
   app.className = 'p-mappa';
   $('#esci').addEventListener('click', home);
-  const fum = $('#fum'), spiega = b => { const n = g.strati[+b.dataset.s][+b.dataset.j], inf = infoNodo(n), px = parseFloat(b.style.left), py = parseFloat(b.style.top);
+  const fum = $('#fum'), spiega = b => { const n = g.strati[+b.dataset.s][+b.dataset.j], inf = infoNodo(n), q = b.offsetParent, px = b.offsetLeft / q.clientWidth * 100, py = b.offsetTop / q.clientHeight * 100;
     fum.innerHTML = `<b>${esc(inf.nome)}</b> ${esc(inf.desc)}`; fum.hidden = false; fum.className = 'fumetto ' + (py > 45 ? 'sopra' : 'sotto'); fum.style.left = `clamp(122px, ${px}%, calc(100% - 122px))`; fum.style.top = py + '%'; };
   app.querySelectorAll('.mnodo').forEach(b => {
     b.addEventListener('click', () => b.dataset.n ? entra(+b.dataset.n) : b.dataset.v ? confirm(`Usi gli Stivali alati per arrivare qui? Ti ${run.stivali === 1 ? 'resta 1 volo' : `restano ${run.stivali} voli`}.`) && entra(+b.dataset.v) : spiega(b));

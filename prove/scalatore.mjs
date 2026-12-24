@@ -1,6 +1,7 @@
 // Il giocatore automatico della Scalata, usato da scalata.mjs e obiettivi.mjs.
 /** Gira dentro la pagina: tiene la squadra in forze, cattura fino a sei Pokémon e attacca con la mossa migliore. */
-export async function gioca({ fine, SENZA, basta }) {
+/** vedi: nome di una funzione della pagina da aspettare a ogni schermata nuova, prima di toccare qualcosa. */
+export async function gioca({ fine, SENZA, basta, vedi }) {
   const { Dex } = await import('./engine/showdown.js'), $ = s => document.querySelector(s), q = s => [...document.querySelectorAll(s)].filter(x => !x.disabled && x.offsetParent), caso = l => l[Math.floor(Math.random() * l.length)], tocca = x => { x?.click(); return !!x; };
   const partita = () => JSON.parse(localStorage['scalata2-run'] || 'null'), passi = [], stima = (b, base) => base * (b.textContent.includes('superefficace') ? 2 : b.textContent.includes('poco') ? .5 : b.textContent.includes('nessun') ? 0 : 1);
   const mossa = (v, sp) => v.category === 'Status' ? 25 : v.basePower * (Array.isArray(v.multihit) ? 3 : v.multihit || 1) * (sp.types.includes(v.type) ? 1.5 : 1) * ((v.category === 'Physical') === (sp.baseStats.atk >= sp.baseStats.spa) ? 1.2 : .7) * (v.accuracy === true ? 1 : v.accuracy / 100) * (v.flags.charge || v.flags.recharge || v.selfdestruct || v.ohko || ['focuspunch', 'dreameater'].includes(v.id) ? .3 : 1);
@@ -42,7 +43,7 @@ export async function gioca({ fine, SENZA, basta }) {
   while (Date.now() < fine) {
     if (basta?.every(o => JSON.parse(localStorage['scalata-meta'] || '{}').obiettivi?.[o])) return { fine: 'obiettivi raggiunti', passi };
     const h = $('h1')?.textContent || ''; if (/^Scalata finita|^Hai vinto la Lega/.test(h)) return { fine: h, passi, manca: !$('.resoconto .conti') };
-    if (h && h !== vista) passi.push(vista = h);
+    if (h && h !== vista) { passi.push(vista = h); if (vedi) await window[vedi](h, partita()?.mappa ?? 0); }
     const x = passo(h); if (x === 'ricarica') return { ricarica: true, passi }; if (x) ultimo = Date.now(); else if (Date.now() - ultimo > 8000) return { fine: 'BLOCCATA', passi, testo: $('#app').textContent.slice(-400) };
     await new Promise(f => setTimeout(f, x ? 0 : 15));
   }

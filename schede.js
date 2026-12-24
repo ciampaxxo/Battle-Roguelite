@@ -68,6 +68,7 @@ export function scheda({ vista, vivo, p, miei, info = {}, fresca = true }) {
   const sesso = (vivo && !travestito ? vivo.gender : p.gender), shiny = vivo && !travestito ? vivo.shiny : p?.shiny;
   let t = `<div class="s-testa"><div><h3>${esc(nome)}${sesso === 'M' || sesso === 'F' ? ` <img src="img/fx/gender-${sesso.toLowerCase()}.png" alt="${sesso === 'M' ? 'maschio' : 'femmina'}" class="pixelated">` : ''} <span class="lv">Lv ${base.level}</span>${shiny ? ' <span class="et-shiny">Shiny</span>' : ''}</h3>${nota.length ? `<p>${esc(nota.join(' · '))}</p>` : ''}</div><div class="tipi">${tipi.map(tipoHTML).join('')}</div></div>
     <div class="s-ps">${barraPS(q)}<span>${ko ? 'KO' : p ? `${hp}/${max} PS` : `${Math.ceil(q * 100)}% PS`}</span>${ko ? '' : statoHTML(stato)}${dettagli.length ? `<small>${dettagli.join(', ')}</small>` : ''}</div>`;
+  t += '<div class="s-corpo">';
   if (tera) t += riga('Teracristal', `Tipo ${TIPI[tera]?.[0] || tera}`, `prima ${specie.types.map(x => TIPI[x][0]).join(' e ')}`);
   else if (p && info.tera && p.teraType) t += riga('Teratipo', `<span class="s-tera">${tipoIco(p.teraType)}${TIPI[p.teraType]?.[0] || p.teraType}</span>`);
   // abilità
@@ -95,7 +96,7 @@ export function scheda({ vista, vivo, p, miei, info = {}, fresca = true }) {
   if (p) t += `<div class="s-mosse">${p.moves.map(id => mossa(id, ppMio(id))).join('')}</div>`;
   else if (viste.length) t += `<p class="s-titolo">Mosse viste</p><div class="s-mosse">${viste.map(r => mossa(r[0].replace('*', ''), Dex.moves.get(r[0]).isZ || Dex.moves.get(r[0]).isMax ? null : ppDi(r))).join('')}</div>`;
   else t += riga('Mosse', 'Nessuna ancora vista');
-  return t;
+  return t + '</div>';
 }
 
 // ---------- gesti ----------

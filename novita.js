@@ -3,6 +3,10 @@
 import { esc, oggetto } from './comune.js';
 
 export const NOVITA = [
+  { v: '1.33', punti: [
+    ['Rotom Catalog', 'Il telefono anche in orizzontale', 'Gira il telefono: in lotta hai il campo da una parte e le mosse dall\'altra, e la mappa si percorre da sinistra a destra.'],
+    ['Eject Button', 'Lotte in doppio e in singolo alternate', 'Nelle regole della draft, alla voce Lotte, scegli Alternate: si comincia in doppio e si cambia a ogni lotta. Vale contro il computer e online, al meglio di 3 e di 5.'],
+  ] },
   { v: '1.32', punti: [
     ['Scope Lens', 'Schede dei Pokémon in lotta', 'Tieni premuto un Pokémon, o passaci sopra il mouse, per vedere statistiche, aumenti, abilità, strumento e mosse. Funziona anche con chi è in panchina, prima di mandarlo in campo.'],
     ['Quick Claw', 'Velocità dell\'avversario', 'Sulla sua scheda trovi la Velocità che può avere, gli aumenti e le mosse già usate. Ciò che non hai ancora visto resta segreto.'],

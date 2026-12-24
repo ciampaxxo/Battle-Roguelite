@@ -1,11 +1,11 @@
 // Due giocatori automatici in una partita online. Uso: node prove/online.mjs [draft|metro|coop] [guasti] [seme] [secondi]
 // Con "guasti" ogni tanto uno dei due ricarica, chiude la pagina, rientra da un altro browser o cade di colpo: alla fine i risultati devono combaciare.
-// FACILE=1 in cooperativa mette avversari deboli, per arrivare in fondo. PONTE=1 blocca il collegamento diretto e passa dal ponte di riserva. REGOLE=doppio,tera sceglie le regole opzionali.
+// FACILE=1 in cooperativa mette avversari deboli, per arrivare in fondo. PONTE=1 blocca il collegamento diretto e passa dal ponte di riserva. REGOLE=doppio,tera sceglie le regole opzionali; con alterna si controlla che il formato cambi a ogni lotta, per tutti e due. SERIE=5 gioca al meglio di 5.
 import { createRequire } from 'module';
 import http from 'http';
 import { prova, incontri } from './base.mjs';
-import { giocatore } from './giocatore.mjs';
-const require = createRequire(import.meta.url), [gioco = 'draft', g2 = '', seme0 = 1, limite = 55] = process.argv.slice(2), guasti = g2 === 'guasti', { PONTE, FACILE, REGOLE = '' } = process.env;
+import { giocatore, formatiSbagliati } from './giocatore.mjs';
+const require = createRequire(import.meta.url), [gioco = 'draft', g2 = '', seme0 = 1, limite = 55] = process.argv.slice(2), guasti = g2 === 'guasti', { PONTE, FACILE, REGOLE = '', SERIE = 3 } = process.env;
 let seme = +seme0; const caso = () => (seme = seme * 1103515245 + 12345 & 0x7fffffff) / 0x7fffffff, pausa = ms => new Promise(f => setTimeout(f, ms)), scegli = l => l[Math.floor(caso() * l.length)];
 /** Un server del ponte fatto in casa; conta i messaggi che passano in chiaro. */
 async function ponte() {
@@ -24,7 +24,7 @@ await prova(`online ${gioco}${guasti ? ' con disconnessioni, seme ' + seme0 : ''
   };
   for (const n of 'AB') { G[n].c = await contesto(memoria); await pagina(n); }
   const stato = n => G[n].p.evaluate(() => ({ ...__bot, fermo: Date.now() - __bot.ultimo, h: document.querySelector('h1')?.textContent || '', lotta: !!document.querySelector('.sfida'), turno: +[...document.querySelectorAll('#log .t')].at(-1)?.textContent.slice(6) || 0, offerta: [...document.querySelectorAll('[data-o]')].map(x => x.textContent).join('|'), barra: document.querySelector('#rete')?.hidden === false ? document.querySelector('#rete span')?.textContent : '' })).catch(() => ({ h: '?', fermo: 0 }));
-  const a = G.A.p, b = G.B.p; await a.goto(base + '?veloce'); await a.click('#m-online'); await a.click(`[data-g="${gioco}"]`); await a.fill('#nome', 'Ada'); if (gioco !== 'coop') await a.click('[data-n="3"]'); await a.click('#crea');
+  const a = G.A.p, b = G.B.p; await a.goto(base + '?veloce'); await a.click('#m-online'); await a.click(`[data-g="${gioco}"]`); await a.fill('#nome', 'Ada'); if (gioco !== 'coop') await a.click(`[data-n="${SERIE}"]`); await a.click('#crea');
   await a.waitForFunction(() => /aperta/.test(document.querySelector('#stato')?.textContent), null, { timeout: 20000 }); const codice = await a.textContent('.codice'), link = `${base}?stanza=${codice}&veloce`;
   await b.goto(link); await b.fill('#nome', '<b>Bea'); await b.click('#entra'); await b.waitForSelector('.fasi,#via,.sfida', { timeout: 30000 });
   const finiti = async () => { const s = [await stato('A'), await stato('B')]; return s[0].fine && s[1].fine ? s : null; };
@@ -66,6 +66,7 @@ await prova(`online ${gioco}${guasti ? ' con disconnessioni, seme ' + seme0 : ''
     const st = await Promise.all('AB'.split('').map(n => G[n].p.evaluate(() => JSON.parse(localStorage['draft-storico'] || '[]')))); if (st.some(l => l.length !== 1 || !!l[0].coop !== (gioco === 'coop'))) male(`storico sbagliato: ${JSON.stringify(st).slice(0, 300)}`);
     if (!guasti) { await G.A.p.click('#ancora'); await G.B.p.waitForFunction(() => document.querySelector('.fasi,#via,.sfida'), null, { timeout: 15000 }); out.push('nuova partita con la stessa stanza: ok'); }
   } else if (!guasti && gioco !== 'coop') male('la partita non è finita in tempo');
+  if (/alterna/.test(REGOLE)) { const l = s.flatMap(x => x.formati), no = gioco === 'draft' ? formatiSbagliati(l) : l.filter(x => !x.endsWith('[doppio]')); if (no.length || !l.length) male(`formati sbagliati: ${no.join('; ') || 'nessuna lotta'}`); out.push(`formati: ${[...new Set(s[0].formati)].join('; ')}`); }
   if (via) { out.push(`ponte: ${via.conti.messaggi} messaggi, ${via.conti.chiari} in chiaro`); if (!via.conti.messaggi || via.conti.chiari) male('il ponte non è stato usato o ha visto messaggi in chiaro'); }
   return [...out, ...(eventi.length ? [`${eventi.length} disconnessioni: ${eventi.join(', ')}`] : [])];
 });

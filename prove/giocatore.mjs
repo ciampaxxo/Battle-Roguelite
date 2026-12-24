@@ -1,7 +1,7 @@
 // Il giocatore automatico della draft: vive dentro la pagina (addInitScript) e continua anche dopo una ricarica. Lascia i conti in window.__bot.
 // Si ferma mentre localStorage['prova-ferma'] esiste. lento: millisecondi tra un tocco e l'altro.
 export function giocatore({ lento = 10, resa = 0 } = {}) {
-  const b = window.__bot = { tocchi: 0, lotte: 0, fine: '', comanda: [], ultimo: Date.now() };
+  const b = window.__bot = { tocchi: 0, lotte: 0, fine: '', comanda: [], formati: [], ultimo: Date.now() };
   const q = s => [...document.querySelectorAll(s)].filter(x => !x.disabled && x.offsetParent), caso = l => l[Math.floor(Math.random() * l.length)], ha = (l, r) => l.filter(x => r.test(x.textContent));
   const scelta = () => {
     const h = document.querySelector('h1')?.textContent || '';
@@ -21,5 +21,10 @@ export function giocatore({ lento = 10, resa = 0 } = {}) {
     }
     return caso(q('[data-sw]'));
   };
-  setInterval(() => { if (localStorage['prova-ferma'] || document.querySelector('#app')?.inert || b.fine) return; const e = scelta(); if (e) { b.tocchi++; b.ultimo = Date.now(); e.click(); } }, lento);
+  const segna = () => {      // ogni lotta con il punteggio di partenza e quanti Pokémon per parte ha in campo
+    const t = document.querySelector('.sfida .mu')?.textContent, z = document.querySelector('[data-info="campo mio 1"]'); if (t && z) { const x = `${t} [${z.hidden ? 'singolo' : 'doppio'}]`; if (b.formati.at(-1) !== x) b.formati.push(x); }
+  };
+  setInterval(() => { segna(); if (localStorage['prova-ferma'] || document.querySelector('#app')?.inert || b.fine) return; const e = scelta(); if (e) { b.tocchi++; b.ultimo = Date.now(); e.click(); } }, lento);
 }
+/** Con le lotte alternate le pari (la prima, la terza…) sono in doppio, le altre in singolo, e chi gioca lo legge prima. Restituisce quelle sbagliate. */
+export const formatiSbagliati = l => l.filter(x => { const [, a, b, k] = /: (\d+) a (\d+)|^Avversario (\d+)/.exec(x) || [], n = k ? k - 1 : +a + +b, d = n % 2 ? 'singolo' : 'doppio'; return !(x.includes(`lotta in ${d} [`) && x.endsWith(`[${d}]`)); });
